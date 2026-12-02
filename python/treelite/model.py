@@ -108,59 +108,50 @@ class Model:
         n_features = self.num_feature
 
         categorical_info = {}
+        accessor = HeaderAccessor(self)
+        cat_header_fields: dict[str, np.ndarray] = {}
+        cat_kind = accessor.get_field("cat_kind")
+        for field in [
+            "int_cat_values",
+            "int_cat_feature_segments",
+            "int_sorted_idx",
+            "str_cat_values",
+            "str_cat_offsets",
+            "str_cat_feature_segments",
+            "str_sorted_idx",
+        ]:
+            cat_header_fields[field] = accessor.get_field(field)  # type: ignore[assignment]
+
         for feature_id in range(n_features):
-            cat_kind = ctypes.c_int8()
-            _check_call(
-                _LIB.TreeliteGetCategoryKind(
-                    self.handle, ctypes.c_int32(feature_id), ctypes.byref(cat_kind)
-                )
-            )
-            if cat_kind.value == _CategoricalKind.kInteger:
-                int_cat_vals = ctypes.POINTER(ctypes.c_int64)()
-                int_cat_len = ctypes.c_size_t()
-                _check_call(
-                    _LIB.TreeliteGetCategoryValuesInteger(
-                        self.handle,
-                        ctypes.c_int32(feature_id),
-                        ctypes.byref(int_cat_len),
-                        ctypes.byref(int_cat_vals),
+            if cat_kind[feature_id] == _CategoricalKind.kInteger:
+                begin = cat_header_fields["int_cat_feature_segments"][feature_id]
+                end = cat_header_fields["int_cat_feature_segments"][feature_id + 1]
+                cat_vals = cat_header_fields["int_cat_values"][begin:end].tolist()
+                sorted_idx = cat_header_fields["int_sorted_idx"][begin:end].tolist()
+            elif cat_kind[feature_id] == _CategoricalKind.kString:
+                cat_vals = []
+                begin = cat_header_fields["str_cat_feature_segments"][feature_id]
+                end = cat_header_fields["str_cat_feature_segments"][feature_id + 1]
+                for k in range(begin, end):
+                    begin2 = cat_header_fields["str_cat_offsets"][k]
+                    end2 = cat_header_fields["str_cat_offsets"][k + 1]
+                    cat_vals.append(
+                        cat_header_fields["str_cat_values"][begin2:end2]
+                        .tobytes()
+                        .decode("utf-8")
                     )
-                )
-                # Make a copy here, since the C API function returns ephemeral pointer
-                cat_vals = np.ctypeslib.as_array(
-                    int_cat_vals, shape=(int_cat_len.value,)
-                ).tolist()
-            elif cat_kind.value == _CategoricalKind.kString:
-                str_cat_vals = ctypes.POINTER(ctypes.c_char_p)()
-                str_cat_len = ctypes.c_size_t()
-                _check_call(
-                    _LIB.TreeliteGetCategoryValuesString(
-                        self.handle,
-                        ctypes.c_int32(feature_id),
-                        ctypes.byref(str_cat_len),
-                        ctypes.byref(str_cat_vals),
-                    )
-                )
-                cat_vals = from_cstr_to_pystr(str_cat_vals, str_cat_len)
+                sorted_idx = cat_header_fields["str_sorted_idx"][begin:end].tolist()
             else:
                 cat_vals = None
+                sorted_idx = None
 
-            if cat_kind.value in [_CategoricalKind.kInteger, _CategoricalKind.kString]:
-                sorted_idx_vals = ctypes.POINTER(ctypes.c_int32)()
-                sorted_idx_len = ctypes.c_size_t()
-                _check_call(
-                    _LIB.TreeliteGetCategorySortedIdx(
-                        self.handle,
-                        ctypes.c_int32(feature_id),
-                        ctypes.byref(sorted_idx_len),
-                        ctypes.byref(sorted_idx_vals),
-                    )
-                )
+            if cat_kind[feature_id] in [
+                _CategoricalKind.kInteger,
+                _CategoricalKind.kString,
+            ]:
                 categorical_info[feature_id] = {
                     "categories": cat_vals,
-                    "sorted_idx": np.ctypeslib.as_array(
-                        sorted_idx_vals, shape=(sorted_idx_len.value,)
-                    ).tolist(),
+                    "sorted_idx": sorted_idx,
                 }
         return categorical_info
 

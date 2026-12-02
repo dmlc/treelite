@@ -628,18 +628,52 @@ bool CategoryInfoHandler::StartArray() {
     } else if (output.type.has_value()) {
       // Integer categories
       switch (static_cast<CatIndexType>(output.type.value())) {
-      case CatIndexType::kU8:
-      case CatIndexType::kU16:
-      case CatIndexType::kU32:
-      case CatIndexType::kU64:
-      case CatIndexType::kI8:
-      case CatIndexType::kI16:
-      case CatIndexType::kI32:
+      case CatIndexType::kU8: {
+        output.int_values.emplace<std::vector<std::uint8_t>>();
+        push_handler<ArrayHandler<std::uint8_t>, std::vector<std::uint8_t>>(
+            std::get<std::vector<std::uint8_t>>(output.int_values));
+        break;
+      }
+      case CatIndexType::kU16: {
+        output.int_values.emplace<std::vector<std::uint16_t>>();
+        push_handler<ArrayHandler<std::uint16_t>, std::vector<std::uint16_t>>(
+            std::get<std::vector<std::uint16_t>>(output.int_values));
+        break;
+      }
+      case CatIndexType::kU32: {
+        output.int_values.emplace<std::vector<std::uint32_t>>();
+        push_handler<ArrayHandler<std::uint32_t>, std::vector<std::uint32_t>>(
+            std::get<std::vector<std::uint32_t>>(output.int_values));
+        break;
+      }
+      case CatIndexType::kU64: {
+        output.int_values.emplace<std::vector<std::uint64_t>>();
+        push_handler<ArrayHandler<std::uint64_t>, std::vector<std::uint64_t>>(
+            std::get<std::vector<std::uint64_t>>(output.int_values));
+        break;
+      }
+      case CatIndexType::kI8: {
+        output.int_values.emplace<std::vector<std::int8_t>>();
+        push_handler<ArrayHandler<std::int8_t>, std::vector<std::int8_t>>(
+            std::get<std::vector<std::int8_t>>(output.int_values));
+        break;
+      }
+      case CatIndexType::kI16: {
+        output.int_values.emplace<std::vector<std::int16_t>>();
+        push_handler<ArrayHandler<std::int16_t>, std::vector<std::int16_t>>(
+            std::get<std::vector<std::int16_t>>(output.int_values));
+        break;
+      }
+      case CatIndexType::kI32: {
+        output.int_values.emplace<std::vector<std::int32_t>>();
+        push_handler<ArrayHandler<std::int32_t>, std::vector<std::int32_t>>(
+            std::get<std::vector<std::int32_t>>(output.int_values));
+        break;
+      }
       case CatIndexType::kI64: {
-        // Always use int64_t for integer categories
-        output.int_values.emplace();
+        output.int_values.emplace<std::vector<std::int64_t>>();
         push_handler<ArrayHandler<std::int64_t>, std::vector<std::int64_t>>(
-            output.int_values.value());
+            std::get<std::vector<std::int64_t>>(output.int_values));
         break;
       }
       case CatIndexType::kF32:

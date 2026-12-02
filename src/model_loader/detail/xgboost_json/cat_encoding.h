@@ -24,13 +24,16 @@ namespace treelite::model_loader::detail::xgboost {
 // XGBoost 3.5+ stores string characters as unsigned 8-bit integers
 using ParsedStringCategoryValues
     = std::variant<std::monostate, std::vector<std::uint8_t>, std::vector<std::int8_t>>;
-using ParsedIntegerCategoryValues = std::optional<std::vector<std::int64_t>>;
+using ParsedIntegerCategoryValues
+    = std::variant<std::monostate, std::vector<std::uint8_t>, std::vector<std::uint16_t>,
+        std::vector<std::uint32_t>, std::vector<std::uint64_t>, std::vector<std::int8_t>,
+        std::vector<std::int16_t>, std::vector<std::int32_t>, std::vector<std::int64_t>>;
 
 struct ParsedCategoryInfo {
   std::optional<std::int64_t> type{};
   std::optional<std::vector<std::int32_t>> offsets{};
   ParsedStringCategoryValues str_values{std::monostate{}};
-  ParsedIntegerCategoryValues int_values{std::nullopt};
+  ParsedIntegerCategoryValues int_values{std::monostate{}};
 };
 
 struct ParsedCategoryContainer {

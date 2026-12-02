@@ -371,7 +371,10 @@ def import_model(sklearn_model) -> Model:
             + "currently random forests, extremely randomized trees, and gradient "
             + "boosted trees are supported"
         )
-    return Model(handle=handle)
+    model = Model(handle=handle)
+    if isinstance(sklearn_model, GradientBoostingC) and sklearn_model.loss == "exponential":
+        model.get_header_accessor().set_field("sigmoid_alpha", np.array([2.0], dtype=np.float32))
+    return model
 
 
 def _import_hist_gradient_boosting(sklearn_model) -> Model:

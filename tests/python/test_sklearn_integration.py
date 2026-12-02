@@ -188,6 +188,20 @@ def test_skl_classifier(clazz, dataset, n_estimators, callback):
     np.testing.assert_almost_equal(out_prob, expected_prob, decimal=5)
 
 
+@pytest.mark.parametrize("init", [None, "zero"])
+def test_exponential_gradient_boosting_classifier(init):
+    """Binary exponential loss uses twice the raw score in the logistic link."""
+    X, y = make_classification(n_samples=80, weights=[0.7, 0.3], random_state=42)
+    clf = GradientBoostingClassifier(
+        loss="exponential", init=init, n_estimators=5, random_state=42
+    ).fit(X, y)
+    model = treelite.sklearn.import_model(clf)
+    margin = treelite.gtil.predict(model, X, pred_margin=True).ravel()
+    probability = treelite.gtil.predict(model, X).ravel()
+    np.testing.assert_allclose(margin, clf.decision_function(X), atol=1e-6)
+    np.testing.assert_allclose(probability, clf.predict_proba(X)[:, 1], atol=1e-6)
+
+
 @given(
     n_classes=integers(min_value=3, max_value=5),
     n_estimators=integers(min_value=3, max_value=10),

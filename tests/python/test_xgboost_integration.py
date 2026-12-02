@@ -655,7 +655,7 @@ def test_categorical_encoding():
         n_categories=3,
         onehot=False,
         cat_ratio=2 / 3,
-        cat_dtype=int,
+        cat_dtype="int8",
         device="cpu",
     )
     X2 = X2.rename(columns={"0": "2", "1": "3", "2": "4"})
@@ -683,5 +683,5 @@ def test_categorical_encoding():
 
     np.testing.assert_array_equal(
         treelite_model.get_header_accessor().get_field("int_cat_type"),
-        [0, 0, 11, 11, 0],
-    )
+        [0, 0, 8, 8, 0],
+    )  # 8 represent kInt8

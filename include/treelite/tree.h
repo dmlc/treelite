@@ -76,6 +76,10 @@ struct Version {
   std::int32_t patch_ver;
 };
 
+constexpr std::int32_t kNumOptionalFieldPerModel = 9;
+constexpr std::int32_t kNumOptionalFieldPerTree = 0;
+constexpr std::int32_t kNumOptionalFieldPerNode = 0;
+
 /*! \brief in-memory representation of a decision tree */
 template <typename ThresholdType, typename LeafOutputType>
 class Tree {
@@ -130,8 +134,8 @@ class Tree {
   /* Note: the following member fields shall be re-computed at serialization time */
 
   // Number of optional fields in the extension slots
-  std::int32_t num_opt_field_per_tree_{0};
-  std::int32_t num_opt_field_per_node_{0};
+  std::int32_t num_opt_field_per_tree_{kNumOptionalFieldPerTree};
+  std::int32_t num_opt_field_per_node_{kNumOptionalFieldPerNode};
 
   template <typename WriterType, typename X, typename Y>
   friend void DumpTreeAsJSON(WriterType& writer, Tree<X, Y> const& tree);
@@ -558,6 +562,7 @@ class Model {
   ContiguousArray<CategoricalKind> cat_kind_;
   ContiguousArray<std::int64_t> int_cat_values_;
   ContiguousArray<std::int32_t> int_cat_feature_segments_;
+  ContiguousArray<TypeInfo> int_cat_type_;
   ContiguousArray<std::int32_t> int_sorted_idx_;
   ContiguousArray<std::uint8_t> str_cat_values_;
   ContiguousArray<std::int32_t> str_cat_offsets_;
@@ -580,7 +585,7 @@ class Model {
   // Number of trees
   std::uint64_t num_tree_{0};
   // Number of optional fields in the extension slot
-  std::int32_t num_opt_field_per_model_{0};
+  std::int32_t num_opt_field_per_model_{kNumOptionalFieldPerModel};
   // Which Treelite version produced this model
   std::int32_t major_ver_;
   std::int32_t minor_ver_;

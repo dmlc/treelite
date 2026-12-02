@@ -29,27 +29,32 @@ void SetCategoricalEncoding(Model* model, ParsedCategoryContainer const& cat_con
       static_cast<std::size_t>(cat_container.feature_segments.back()));
 
   model->int_cat_feature_segments_ = std::vector<std::int32_t>{0};
+  model->int_cat_type_.Clear();
   model->str_cat_feature_segments_ = std::vector<std::int32_t>{0};
   model->str_cat_offsets_ = std::vector<std::int32_t>{0};
   std::size_t fidx = 0;
   for (ParsedCategoryInfo const& enc_item : cat_container.enc) {
     if (enc_item.type.has_value()) {
       // Integer categories
-      TREELITE_CHECK(!std::holds_alternative<std::monostate>(enc_item.int_values));
       std::vector<std::int64_t> int_cat_values;
+      auto int_cat_type{TypeInfo::kInvalid};
       std::visit(
           [&](auto&& vec) {
             using container_t = std::remove_const_t<std::remove_reference_t<decltype(vec)>>;
             if constexpr (!std::is_same_v<container_t, std::monostate>) {
+              int_cat_type = TypeInfoFromType<typename container_t::value_type>();
               for (auto e : vec) {
                 int_cat_values.push_back(static_cast<std::int64_t>(e));
               }
+            } else {
+              TREELITE_LOG(FATAL) << "Expected non-empty integer categories";
             }
           },
           enc_item.int_values);
       model->cat_kind_.PushBack(CategoricalKind::kInteger);
       // Store integer categories as int64_t
       model->int_cat_values_.Extend(int_cat_values);
+      model->int_cat_type_.PushBack(int_cat_type);
       model->int_cat_feature_segments_.PushBack(
           static_cast<std::int32_t>(model->int_cat_values_.Size()));
       model->int_sorted_idx_.Extend(std::vector<std::int32_t>(
@@ -90,9 +95,11 @@ void SetCategoricalEncoding(Model* model, ParsedCategoryContainer const& cat_con
       TREELITE_CHECK_EQ(model->str_sorted_idx_.Size(), model->str_cat_feature_segments_.Back());
 
       model->int_cat_feature_segments_.PushBack(model->int_cat_feature_segments_.Back());
+      model->int_cat_type_.PushBack(TypeInfo::kInvalid);
     } else {
       model->cat_kind_.PushBack(CategoricalKind::kNone);
       model->int_cat_feature_segments_.PushBack(model->int_cat_feature_segments_.Back());
+      model->int_cat_type_.PushBack(TypeInfo::kInvalid);
       model->str_cat_feature_segments_.PushBack(model->str_cat_feature_segments_.Back());
     }
     fidx++;

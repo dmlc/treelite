@@ -419,6 +419,7 @@ class ModelBuilderImpl : public ModelBuilder {
     }
 
     model_->int_cat_feature_segments_ = std::vector<std::int32_t>{0};
+    model_->int_cat_type_.Clear();
     model_->str_cat_feature_segments_ = std::vector<std::int32_t>{0};
     model_->str_cat_offsets_ = std::vector<int32_t>{0};
     for (auto const& [feature_id, _] : categorical_info_) {
@@ -430,6 +431,7 @@ class ModelBuilderImpl : public ModelBuilder {
         // Numerical feature
         model->cat_kind_.PushBack(CategoricalKind::kNone);
         model->int_cat_feature_segments_.PushBack(model->int_cat_feature_segments_.Back());
+        model->int_cat_type_.PushBack(TypeInfo::kInvalid);
         model->str_cat_feature_segments_.PushBack(model->str_cat_feature_segments_.Back());
       } else {
         auto const& [cat_values, sorted_idx] = categorical_info_[feature_id];
@@ -440,6 +442,7 @@ class ModelBuilderImpl : public ModelBuilder {
           model->int_cat_values_.Extend(int_cat_values);
           model->int_cat_feature_segments_.PushBack(
               static_cast<std::int32_t>(model->int_cat_values_.Size()));
+          model->int_cat_type_.PushBack(TypeInfo::kInt64);
           model->int_sorted_idx_.Extend(sorted_idx);
           TREELITE_CHECK_EQ(model->int_sorted_idx_.Size(), model->int_cat_feature_segments_.Back());
           model->str_cat_feature_segments_.PushBack(model->str_cat_feature_segments_.Back());
@@ -456,6 +459,7 @@ class ModelBuilderImpl : public ModelBuilder {
           model->str_sorted_idx_.Extend(sorted_idx);
           TREELITE_CHECK_EQ(model->str_sorted_idx_.Size(), model->str_cat_feature_segments_.Back());
           model->int_cat_feature_segments_.PushBack(model->int_cat_feature_segments_.Back());
+          model->int_cat_type_.PushBack(TypeInfo::kInvalid);
         }
       }
     }

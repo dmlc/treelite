@@ -13,9 +13,17 @@ We first define a set of enum types to be used in the serialization format.
 * ``TypeInfo``: underlying type ``uint8_t``. Indicates the data type of another field
 
   - ``kInvalid`` (0)
-  - ``kUInt32``  (1)
+  - ``kUInt32``  (1): Deprecated. New code should use 6 to represent ``uint32_t``.
   - ``kFloat32`` (2)
   - ``kFloat64`` (3)
+  - ``kUInt8``   (4)
+  - ``kUInt16``  (5)
+  - ``kUInt32``  (6)
+  - ``kUInt64``  (7)
+  - ``kInt8``    (8)
+  - ``kInt16``   (9)
+  - ``kInt32``   (10)
+  - ``kInt64``   (11)
 
 * ``TaskType``: underlying type ``uint8_t``. Indicates the type of the learning task.
 
@@ -141,6 +149,11 @@ written to the byte sequence in the exact order they appear in the following lis
         - ``int_cat_feature_segments``: an array of ``int32_t``, with length ``num_feature + 1``.
           If feature ``i`` is a numerical feature or a string categorical feature, the sub-array should be empty
           (``int_cat_feature_segments[i] == int_cat_feature_segments[i+1]``).
+        - ``int_cat_type``: an array of ``TypeInfo``, with length ``num_feature``.
+          If feature ``i`` is an integer categorical feature, ``int_cat_type[i]`` stores
+          the type of the integer categories. If feature ``i`` is a numerical feature
+          or a string categorical feature, then ``int_cat_type[i]`` should be set to
+          ``kInvalid``.
         - ``int_sorted_idx``: an array of ``int32_t``. The sub-array
           ``int_sorted_idx[int_cat_feature_segments[i]:int_cat_feature_segments[i+1]]`` indicates the ordering among
           the integer categorical values from feature ``i``, when they are sorted by their values. For example,

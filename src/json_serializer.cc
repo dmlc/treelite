@@ -56,6 +56,12 @@ void WriteElement(WriterType& writer, T e) {
 }
 
 template <typename WriterType, typename T,
+    typename std::enable_if<std::is_same_v<T, treelite::TypeInfo>, bool>::type = true>
+void WriteElement(WriterType& writer, T e) {
+  writer.Int(static_cast<int>(e));
+}
+
+template <typename WriterType, typename T,
     typename std::enable_if<std::is_floating_point<T>::value, bool>::type = true>
 void WriteElement(WriterType& writer, T e) {
   writer.Double(static_cast<double>(e));
@@ -168,6 +174,8 @@ void SerializeCategoricalEncodingToJSON(WriterType& writer, treelite::Model cons
   WriteArray(writer, model.int_cat_values_);
   writer.Key("int_cat_feature_segments");
   WriteArray(writer, model.int_cat_feature_segments_);
+  writer.Key("int_cat_type");
+  WriteArray(writer, model.int_cat_type_);
   writer.Key("int_sorted_idx");
   WriteArray(writer, model.int_sorted_idx_);
   writer.Key("str_cat_values");

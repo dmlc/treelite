@@ -680,3 +680,8 @@ def test_categorical_encoding():
         cat_vals = cat_info[feature_id]["categories"]
         assert cat_vals == Xc[str(feature_id)].cat.categories.tolist()
         assert cat_info[feature_id]["sorted_idx"] == np.argsort(cat_vals).tolist()
+
+    np.testing.assert_array_equal(
+        treelite_model.get_header_accessor().get_field("int_cat_type"),
+        [0, 0, 11, 11, 0],
+    )

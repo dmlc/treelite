@@ -74,7 +74,7 @@ def test_getter_setter():
         "class_id": np.array([-1, -1]),
         "postprocessor": "identity_multiclass",
         "base_scores": np.array([0.0, 0.0, 0.0]),
-        "num_opt_field_per_model": 0,
+        "num_opt_field_per_model": 9,
     }
     for k, v in expected_values.items():
         if isinstance(v, np.ndarray):

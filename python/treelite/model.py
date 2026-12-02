@@ -454,7 +454,7 @@ if platform.python_implementation() == "CPython":
 
 def _pybuffer2numpy(frame: _TreelitePyBufferFrame) -> np.ndarray:
     if platform.python_implementation() != "CPython":
-        raise NotImplementedError("_pybuffer2numpy() not supported on PyPy")
+        raise NotImplementedError("_pybuffer2numpy() only supported on CPython")
     if not frame.buf:
         if frame.format == b"=l":
             dtype = "int32"
@@ -496,7 +496,7 @@ def _pybuffer2numpy(frame: _TreelitePyBufferFrame) -> np.ndarray:
 
 def _numpy2pybuffer(array: np.ndarray) -> _TreelitePyBufferFrame:
     if platform.python_implementation() != "CPython":
-        raise NotImplementedError("_numpy2pybuffer() not supported on PyPy")
+        raise NotImplementedError("_numpy2pybuffer() only supported on CPython")
     if len(array.shape) != 1:
         raise ValueError("Cannot handle NumPy array that has more than 1 dimension")
     view: memoryview = array.data
@@ -548,7 +548,7 @@ class HeaderAccessor:
             (``str`` for a string field, ``np.ndarray`` for other fields)
         """
         if platform.python_implementation() != "CPython":
-            raise NotImplementedError("get_field() not supported on PyPy")
+            raise NotImplementedError("get_field() only supported on CPython")
         obj = _TreelitePyBufferFrame()
         _check_call(
             _LIB.TreeliteGetHeaderField(
@@ -576,7 +576,7 @@ class HeaderAccessor:
             (``str`` for a string field, ``np.ndarray`` for other fields)
         """
         if platform.python_implementation() != "CPython":
-            raise NotImplementedError("set_field() not supported on PyPy")
+            raise NotImplementedError("set_field() only supported on CPython")
         if isinstance(value, str):
             value = np.frombuffer(value.encode("utf-8"), dtype="S1")
         _check_call(

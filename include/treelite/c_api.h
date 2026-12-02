@@ -347,6 +347,14 @@ TREELITE_DLL int TreeliteLoadSKLearnGradientBoostingRegressor(int n_iter, int n_
     int64_t const** n_node_samples, double const** weighted_n_node_samples, double const** impurity,
     double const* base_scores, TreeliteModelHandle* out);
 /*!
+ * \brief Equivalent to \ref TreeliteLoadSKLearnGradientBoostingClassifierEx with sigmoid_alpha=1.
+ */
+TREELITE_DLL int TreeliteLoadSKLearnGradientBoostingClassifier(int n_iter, int n_features,
+    int n_classes, int64_t const* node_count, int64_t const** children_left,
+    int64_t const** children_right, int64_t const** feature, double const** threshold,
+    double const** value, int64_t const** n_node_samples, double const** weighted_n_node_samples,
+    double const** impurity, double const* base_scores, TreeliteModelHandle* out);
+/*!
  * \brief Load a scikit-learn GradientBoostingClassifier model from a collection of arrays. Refer
  *        to https://scikit-learn.org/stable/auto_examples/tree/plot_unveil_tree_structure.html to
  *        learn the meaning of the arrays in detail.
@@ -374,14 +382,16 @@ TREELITE_DLL int TreeliteLoadSKLearnGradientBoostingRegressor(int n_iter, int n_
  * \param base_scores Baseline predictions for outputs. At prediction, margin scores will be
  *                    adjusted by this amount before applying the post-processing (link)
  *                    function. Required shape: (n_classes,)
+ * \param sigmoid_alpha Sigmoid coefficient for binary classification
  * \param out Loaded model
  * \return 0 for success, -1 for failure
  */
-TREELITE_DLL int TreeliteLoadSKLearnGradientBoostingClassifier(int n_iter, int n_features,
+TREELITE_DLL int TreeliteLoadSKLearnGradientBoostingClassifierEx(int n_iter, int n_features,
     int n_classes, int64_t const* node_count, int64_t const** children_left,
     int64_t const** children_right, int64_t const** feature, double const** threshold,
     double const** value, int64_t const** n_node_samples, double const** weighted_n_node_samples,
-    double const** impurity, double const* base_scores, TreeliteModelHandle* out);
+    double const** impurity, double const* base_scores, float sigmoid_alpha,
+    TreeliteModelHandle* out);
 /*!
  * \brief Deprecated. Please use \ref TreeliteLoadSKLearnHistGradientBoostingRegressorEx instead.
  */

@@ -348,7 +348,7 @@ def import_model(sklearn_model) -> Model:
         else:
             raise NotImplementedError("Custom init estimator not supported")
         _check_call(
-            _LIB.TreeliteLoadSKLearnGradientBoostingClassifier(
+            _LIB.TreeliteLoadSKLearnGradientBoostingClassifierEx(
                 ctypes.c_int(sklearn_model.n_estimators),
                 ctypes.c_int(sklearn_model.n_features_in_),
                 ctypes.c_int(sklearn_model.n_classes_),
@@ -362,6 +362,7 @@ def import_model(sklearn_model) -> Model:
                 weighted_n_node_samples.as_c_array(),
                 impurity.as_c_array(),
                 base_scores.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+                ctypes.c_float(2.0 if sklearn_model.loss == "exponential" else 1.0),
                 ctypes.byref(handle),
             )
         )
@@ -371,10 +372,7 @@ def import_model(sklearn_model) -> Model:
             + "currently random forests, extremely randomized trees, and gradient "
             + "boosted trees are supported"
         )
-    model = Model(handle=handle)
-    if isinstance(sklearn_model, GradientBoostingC) and sklearn_model.loss == "exponential":
-        model.get_header_accessor().set_field("sigmoid_alpha", np.array([2.0], dtype=np.float32))
-    return model
+    return Model(handle=handle)
 
 
 def _import_hist_gradient_boosting(sklearn_model) -> Model:

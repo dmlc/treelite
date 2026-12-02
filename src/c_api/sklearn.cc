@@ -113,10 +113,22 @@ int TreeliteLoadSKLearnGradientBoostingClassifier(int n_iter, int n_features, in
     double const** value, std::int64_t const** n_node_samples,
     double const** weighted_n_node_samples, double const** impurity, double const* base_scores,
     TreeliteModelHandle* out) {
+  return TreeliteLoadSKLearnGradientBoostingClassifierEx(n_iter, n_features, n_classes, node_count,
+      children_left, children_right, feature, threshold, value, n_node_samples,
+      weighted_n_node_samples, impurity, base_scores, 1.0f, out);
+}
+
+int TreeliteLoadSKLearnGradientBoostingClassifierEx(int n_iter, int n_features, int n_classes,
+    std::int64_t const* node_count, std::int64_t const** children_left,
+    std::int64_t const** children_right, std::int64_t const** feature, double const** threshold,
+    double const** value, std::int64_t const** n_node_samples,
+    double const** weighted_n_node_samples, double const** impurity, double const* base_scores,
+    float sigmoid_alpha, TreeliteModelHandle* out) {
   API_BEGIN();
   auto model = treelite::model_loader::sklearn::LoadGradientBoostingClassifier(n_iter, n_features,
       n_classes, node_count, children_left, children_right, feature, threshold, value,
       n_node_samples, weighted_n_node_samples, impurity, base_scores);
+  model->sigmoid_alpha = sigmoid_alpha;
   *out = static_cast<TreeliteModelHandle>(model.release());
   API_END();
 }

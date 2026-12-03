@@ -110,7 +110,7 @@ class Model:
         categorical_info = {}
         accessor = HeaderAccessor(self)
         cat_header_fields: dict[str, np.ndarray] = {}
-        cat_kind = accessor.get_field("cat_kind")
+        cat_kind: np.ndarray = accessor.get_field("cat_kind")  # type: ignore[assignment]
         for field in [
             "int_cat_values",
             "int_cat_feature_segments",
@@ -121,6 +121,9 @@ class Model:
             "str_sorted_idx",
         ]:
             cat_header_fields[field] = accessor.get_field(field)  # type: ignore[assignment]
+
+        if cat_kind.size == 0:
+            return {}
 
         for feature_id in range(n_features):
             if cat_kind[feature_id] == _CategoricalKind.kInteger:

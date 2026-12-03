@@ -57,6 +57,11 @@ void SetCategoricalEncoding(Model* model, ParsedCategoryContainer const& cat_con
       model->int_cat_type_.PushBack(int_cat_type);
       model->int_cat_feature_segments_.PushBack(
           static_cast<std::int32_t>(model->int_cat_values_.Size()));
+      TREELITE_CHECK(
+          (cat_container.feature_segments[fidx] <= cat_container.feature_segments[fidx + 1])
+          && cat_container.feature_segments[fidx] >= 0
+          && cat_container.feature_segments[fidx + 1] <= cat_container.sorted_idx.size())
+          << "Invalid indexes found in feature_segments";
       model->int_sorted_idx_.Extend(std::vector<std::int32_t>(
           cat_container.sorted_idx.begin() + cat_container.feature_segments[fidx],
           cat_container.sorted_idx.begin() + cat_container.feature_segments[fidx + 1]));

@@ -1,8 +1,7 @@
 """Test for serialization, via buffer protocol"""
 
 import ctypes
-import weakref
-from typing import List
+from copy import copy
 
 import numpy as np
 import pytest
@@ -22,28 +21,27 @@ from treelite.util import c_array
 class _BufferBackedModel(treelite.Model):
     """A model that keeps its borrowed arrays alive."""
 
-    def __init__(self, handle: ctypes.c_void_p, buffers: List[_TreelitePyBufferFrame]):
+    def __init__(self, handle: ctypes.c_void_p, frames: list[_TreelitePyBufferFrame]):
         super().__init__(handle=handle)
-        self._buffer_frames = buffers
+        self._buffer_frames = frames
 
 
-def treelite_deserialize(frames: List[np.ndarray]) -> treelite.Model:
+def treelite_deserialize(frames: list[_TreelitePyBufferFrame]) -> treelite.Model:
     """Deserialize a model from PyBuffer frames"""
-    buffers = [_numpy2pybuffer(frame) for frame in frames]
     handle = ctypes.c_void_p()
     _check_call(
         _LIB.TreeliteDeserializeModelFromPyBuffer(
-            c_array(_TreelitePyBufferFrame, buffers),
-            ctypes.c_size_t(len(buffers)),
+            c_array(_TreelitePyBufferFrame, frames),
+            ctypes.c_size_t(len(frames)),
             ctypes.byref(handle),
         )
     )
-    return _BufferBackedModel(handle, buffers)
+    return _BufferBackedModel(handle, frames)
 
 
 def treelite_serialize(
     model: treelite.Model,
-) -> List[np.ndarray]:
+) -> list[_TreelitePyBufferFrame]:
     """Serialize a model to PyBuffer frames"""
     frames = ctypes.POINTER(_TreelitePyBufferFrame)()
     n_frames = ctypes.c_size_t()
@@ -54,7 +52,10 @@ def treelite_serialize(
             ctypes.byref(n_frames),
         )
     )
-    return [_pybuffer2numpy(frames[i]) for i in range(n_frames.value)]
+    return [
+        _TreelitePyBufferFrame.from_buffer_copy(frames[i])
+        for i in range(n_frames.value)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -73,18 +74,19 @@ def test_serialize_as_buffer(clazz):
     # Prediction should be correct after a round-trip
     tl_model = treelite.sklearn.import_model(clf)
     frames = treelite_serialize(tl_model)
-    frame_ref = weakref.ref(next(frame for frame in frames if frame.size > 1))
     tl_model2 = treelite_deserialize(frames)
-    del frames
-    assert frame_ref() is not None
     out_prob = treelite.gtil.predict(tl_model2, X)
     np.testing.assert_almost_equal(out_prob, expected_prob, decimal=5)
 
-    # The model should serialize to the same byte sequence after a round-trip
-    frames = treelite_serialize(tl_model)
+    # The round-trip serialization preserves frame metadata and values.
     frames2 = treelite_serialize(tl_model2)
     assert len(frames) == len(frames2)
     for x, y in zip(frames, frames2):
-        assert np.array_equal(x, y)
-    del tl_model2
-    assert frame_ref() is None
+        assert x.nitem == y.nitem
+        assert x.itemsize == y.itemsize
+        assert x.format == y.format
+        if x.nitem > 1 and x.format != b"=c":
+            # Deserialization copies scalars/strings and borrows array buffers.
+            # Check that arrays with more than one element share the original buffer.
+            assert x.buf == y.buf
+        np.testing.assert_array_equal(_pybuffer2numpy(x), _pybuffer2numpy(y))

@@ -15,7 +15,6 @@
 #include <ostream>
 #include <string>
 #include <type_traits>
-#include <utility>
 
 #include <treelite/contiguous_array.h>
 #include <treelite/enum/operator.h>
@@ -118,9 +117,11 @@ inline void InitArrayFromPyBuffer(ContiguousArray<T>* vec, PyBufferFrame frame) 
 template <typename T>
 inline void InitArrayFromPyBufferWithCopy(ContiguousArray<T>* vec, PyBufferFrame frame) {
   TREELITE_CHECK_EQ(sizeof(T), frame.itemsize) << "Incorrect itemsize";
-  ContiguousArray<T> new_vec;
-  new_vec.UseForeignBuffer(frame.buf, frame.nitem);
-  *vec = std::move(new_vec);
+  ContiguousArray<T> source;
+  if (frame.nitem != 0) {
+    source.UseForeignBuffer(frame.buf, frame.nitem);
+  }
+  *vec = source.Clone();
 }
 
 inline void InitStringFromPyBuffer(std::string* str, PyBufferFrame frame) {

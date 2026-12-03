@@ -396,7 +396,7 @@ _PYBUF_C_CONTIGUOUS = 0x38
 
 
 def _pybuffer2numpy(frame: _TreelitePyBufferFrame) -> np.ndarray:
-    """Copy a borrowed Treelite frame into a NumPy array."""
+    """Copy a borrowed pybuffer frame into a NumPy array."""
     if platform.python_implementation() != "CPython":
         raise NotImplementedError("_pybuffer2numpy() not supported on PyPy")
     address = frame.buf
@@ -421,7 +421,11 @@ def _pybuffer2numpy(frame: _TreelitePyBufferFrame) -> np.ndarray:
 
 
 def _numpy2pybuffer(array: np.ndarray) -> _TreelitePyBufferFrame:
-    """Borrow a contiguous array. Keep the frame alive while native code uses it."""
+    """
+    Extract a pybuffer frame from a NumPy array.
+    The frame retains a reference to the NumPy array, so that the address
+    stored in the frame will remain valid.
+    """
     if platform.python_implementation() != "CPython":
         raise NotImplementedError("_numpy2pybuffer() not supported on PyPy")
     if array.ndim != 1:

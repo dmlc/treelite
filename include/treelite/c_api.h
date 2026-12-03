@@ -737,6 +737,8 @@ TREELITE_DLL int TreeliteSerializeModelToPyBuffer(
     TreeliteModelHandle handle, TreelitePyBufferFrame** out_frames, size_t* out_num_frames);
 /*!
  * \brief Deserialize a model object using the Python buffer protocol (PEP 3118).
+ * The model borrows array data from the frames. Keep the backing buffers alive
+ * until the model is freed.
  * \param frames Buffer frames
  * \param num_frames Number of buffer frames
  * \param out Loaded model

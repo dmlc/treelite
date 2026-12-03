@@ -136,8 +136,13 @@ written to the byte sequence in the exact order they appear in the following lis
 
     .. note:: Optional fields denoting categorical encoding must be provided together.
 
-        If a model furnishes one of the 8 fields related to categorical encoding, it must provide the remaining 7
-        as well. Otherwise, the model is incomplete. A model should provide all the 8 fields or none of them.
+        If a model furnishes one of the 9 fields related to categorical encoding, it must provide the remaining 8
+        as well. Otherwise, the model is incomplete. A model should provide all the 9 fields or none of them.
+
+        Either of the following is a valid way of denoting the lack of a categorical encoding:
+
+            * Do not provide any of the 9 fields in the serialized representation. OR
+            * Provide all 9 fields as empty arrays.
 
     * ``cat_kind``: an array of ``int8_t`` (representing enum ``CategoricalKind``). ``cat_kind[i]`` indicates the type of
       feature ``i``. If feature ``i`` is numerical, ``cat_kind[i]`` is set to ``CategoricalKind::kNone``.
@@ -171,7 +176,7 @@ written to the byte sequence in the exact order they appear in the following lis
                 Append the decoded string to the categories list.
             Return categories
 
-        - ``str_cat_values``: an array of ``int8_t``. This array stores all string category values from all features.
+        - ``str_cat_values``: an array of ``uint8_t``. This array stores all string category values from all features.
         - ``str_cat_offsets``: an array of ``int32_t``.
         - ``str_cat_feature_segments``: an array of ``int32_t``, with length ``num_feature + 1``.
           If feature ``i`` is a numerical feature or an integer categorical feature, the sub-array should be empty

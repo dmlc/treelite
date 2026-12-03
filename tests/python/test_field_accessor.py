@@ -1,5 +1,7 @@
 """Test field accessors"""
 
+import weakref
+
 import numpy as np
 from packaging.version import parse as parse_version
 
@@ -123,10 +125,25 @@ def test_getter_setter():
     assert header.get_field("num_feature") == 100
     header.set_field("postprocessor", "softmax")
     assert header.get_field("postprocessor") == "softmax"
+    saved_base_scores = header.get_field("base_scores")
+    assert saved_base_scores.flags.owndata
+    header.set_field("base_scores", np.ones(3))
+    np.testing.assert_array_equal(saved_base_scores, np.zeros(3))
+
     for tree_id in range(num_tree):
         tree = model.get_tree_accessor(tree_id)
-        tree.set_field("leaf_vector", np.array([0.0] * 6))
-        np.testing.assert_equal(tree.get_field("leaf_vector"), np.array([0.0] * 6))
+        new_leaf_vector = np.zeros(6)
+        input_ref = weakref.ref(new_leaf_vector)
+        tree.set_field("leaf_vector", new_leaf_vector)
+        new_leaf_vector.fill(1)
+        del new_leaf_vector
+        assert input_ref() is None
+        saved_leaf_vector = tree.get_field("leaf_vector")
+        assert saved_leaf_vector.flags.owndata
+        np.testing.assert_array_equal(saved_leaf_vector, np.zeros(6))
+
+    del tree, header, model
+    np.testing.assert_array_equal(saved_leaf_vector, np.zeros(6))
 
 
 def test_tree_editing():

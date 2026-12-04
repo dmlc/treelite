@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <variant>
 
 #include <treelite/c_api.h>
 #include <treelite/c_api_error.h>

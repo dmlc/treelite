@@ -59,8 +59,26 @@ PyBufferFrame Model::GetHeaderField(std::string const& name) {
   } else if (name == "attributes") {
     return GetPyBufferFromString(&this->attributes);
   } else if (name == "num_opt_field_per_model") {
-    this->num_opt_field_per_model_ = 0;
+    this->num_opt_field_per_model_ = kNumOptionalFieldPerModel;
     return GetPyBufferFromScalar(&this->num_opt_field_per_model_);
+  } else if (name == "cat_kind") {
+    return GetPyBufferFromArray(&this->cat_kind_);
+  } else if (name == "int_cat_values") {
+    return GetPyBufferFromArray(&this->int_cat_values_);
+  } else if (name == "int_cat_feature_segments") {
+    return GetPyBufferFromArray(&this->int_cat_feature_segments_);
+  } else if (name == "int_cat_type") {
+    return GetPyBufferFromArray(&this->int_cat_type_);
+  } else if (name == "int_sorted_idx") {
+    return GetPyBufferFromArray(&this->int_sorted_idx_);
+  } else if (name == "str_cat_values") {
+    return GetPyBufferFromArray(&this->str_cat_values_);
+  } else if (name == "str_cat_offsets") {
+    return GetPyBufferFromArray(&this->str_cat_offsets_);
+  } else if (name == "str_cat_feature_segments") {
+    return GetPyBufferFromArray(&this->str_cat_feature_segments_);
+  } else if (name == "str_sorted_idx") {
+    return GetPyBufferFromArray(&this->str_sorted_idx_);
   }
   TREELITE_LOG(FATAL) << "Unknown field: " << name;
   return {};
@@ -99,6 +117,24 @@ void Model::SetHeaderField(std::string const& name, PyBufferFrame frame) {
     InitArrayFromPyBufferWithCopy(&this->base_scores, frame);
   } else if (name == "attributes") {
     InitStringFromPyBuffer(&this->attributes, frame);
+  } else if (name == "cat_kind") {
+    InitArrayFromPyBufferWithCopy(&this->cat_kind_, frame);
+  } else if (name == "int_cat_values") {
+    InitArrayFromPyBufferWithCopy(&this->int_cat_values_, frame);
+  } else if (name == "int_cat_feature_segments") {
+    InitArrayFromPyBufferWithCopy(&this->int_cat_feature_segments_, frame);
+  } else if (name == "int_cat_type") {
+    InitArrayFromPyBufferWithCopy(&this->int_cat_type_, frame);
+  } else if (name == "int_sorted_idx") {
+    InitArrayFromPyBufferWithCopy(&this->int_sorted_idx_, frame);
+  } else if (name == "str_cat_values") {
+    InitArrayFromPyBufferWithCopy(&this->str_cat_values_, frame);
+  } else if (name == "str_cat_offsets") {
+    InitArrayFromPyBufferWithCopy(&this->str_cat_offsets_, frame);
+  } else if (name == "str_cat_feature_segments") {
+    InitArrayFromPyBufferWithCopy(&this->str_cat_feature_segments_, frame);
+  } else if (name == "str_sorted_idx") {
+    InitArrayFromPyBufferWithCopy(&this->str_sorted_idx_, frame);
   } else {
     TREELITE_LOG(FATAL) << "Unknown field: " << name;
   }
@@ -177,10 +213,10 @@ PyBufferFrame GetTreeFieldImpl(ModelPreset<ThresholdType, LeafOutputType>& model
   } else if (name == "gain_present") {
     return GetPyBufferFromArray(&tree.gain_present_);
   } else if (name == "num_opt_field_per_tree") {
-    tree.num_opt_field_per_tree_ = 0;
+    tree.num_opt_field_per_tree_ = kNumOptionalFieldPerTree;
     return GetPyBufferFromScalar(&tree.num_opt_field_per_tree_);
   } else if (name == "num_opt_field_per_node") {
-    tree.num_opt_field_per_node_ = 0;
+    tree.num_opt_field_per_node_ = kNumOptionalFieldPerNode;
     return GetPyBufferFromScalar(&tree.num_opt_field_per_node_);
   }
   TREELITE_LOG(FATAL) << "Unknown field: " << name;

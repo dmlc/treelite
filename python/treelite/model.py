@@ -6,12 +6,21 @@ import ctypes
 import json
 import pathlib
 import platform
+from enum import IntEnum
+from functools import cached_property
 from typing import Any, List, Optional, Union
 
 import numpy as np
 
 from .core import _LIB, _check_call
-from .util import bytes_from_string_and_size, c_array, c_str, py_str
+from .util import bytes_from_string_and_size, c_array, c_str, from_cstr_to_pystr, py_str
+
+
+class _CategoricalKind(IntEnum):
+    # pylint: disable=invalid-name
+    kNone = 0
+    kInteger = 1
+    kString = 2
 
 
 class Model:
@@ -90,6 +99,64 @@ class Model:
         array = _pybuffer2numpy(obj)
         attributes_str = array.tobytes().decode("utf-8")
         return json.loads(attributes_str)
+
+    @cached_property
+    def categorical_info(self) -> dict[int, dict[str, Union[list[int], list[str]]]]:
+        if self._handle is None:
+            raise AttributeError("Model not loaded yet")
+
+        n_features = self.num_feature
+
+        categorical_info = {}
+        accessor = HeaderAccessor(self)
+        cat_header_fields: dict[str, np.ndarray] = {}
+        cat_kind: np.ndarray = accessor.get_field("cat_kind")  # type: ignore[assignment]
+        for field in [
+            "int_cat_values",
+            "int_cat_feature_segments",
+            "int_sorted_idx",
+            "str_cat_values",
+            "str_cat_offsets",
+            "str_cat_feature_segments",
+            "str_sorted_idx",
+        ]:
+            cat_header_fields[field] = accessor.get_field(field)  # type: ignore[assignment]
+
+        if cat_kind.size == 0:
+            return {}
+
+        for feature_id in range(n_features):
+            if cat_kind[feature_id] == _CategoricalKind.kInteger:
+                begin = cat_header_fields["int_cat_feature_segments"][feature_id]
+                end = cat_header_fields["int_cat_feature_segments"][feature_id + 1]
+                cat_vals = cat_header_fields["int_cat_values"][begin:end].tolist()
+                sorted_idx = cat_header_fields["int_sorted_idx"][begin:end].tolist()
+            elif cat_kind[feature_id] == _CategoricalKind.kString:
+                cat_vals = []
+                begin = cat_header_fields["str_cat_feature_segments"][feature_id]
+                end = cat_header_fields["str_cat_feature_segments"][feature_id + 1]
+                for k in range(begin, end):
+                    begin2 = cat_header_fields["str_cat_offsets"][k]
+                    end2 = cat_header_fields["str_cat_offsets"][k + 1]
+                    cat_vals.append(
+                        cat_header_fields["str_cat_values"][begin2:end2]
+                        .tobytes()
+                        .decode("utf-8")
+                    )
+                sorted_idx = cat_header_fields["str_sorted_idx"][begin:end].tolist()
+            else:
+                cat_vals = None
+                sorted_idx = None
+
+            if cat_kind[feature_id] in [
+                _CategoricalKind.kInteger,
+                _CategoricalKind.kString,
+            ]:
+                categorical_info[feature_id] = {
+                    "categories": cat_vals,
+                    "sorted_idx": sorted_idx,
+                }
+        return categorical_info
 
     @classmethod
     def concatenate(cls, model_objs: List[Model]) -> Model:
@@ -350,11 +417,14 @@ class Model:
 class _TreelitePyBufferFrame(ctypes.Structure):  # pylint: disable=R0903
     """Abridged buffer structure used by Treelite"""
 
+    _view: memoryview  # Keeps the NumPy buffer alive while the frame exists.
+
     _fields_ = [
         ("buf", ctypes.c_void_p),
         ("format", ctypes.c_char_p),
         ("itemsize", ctypes.c_size_t),
         ("nitem", ctypes.c_size_t),
+        ("readonly", ctypes.c_int),
     ]
 
 
@@ -363,7 +433,7 @@ class _PyBuffer(ctypes.Structure):  # pylint: disable=R0902,R0903
 
     _fields_ = (
         ("buf", ctypes.c_void_p),
-        ("obj", ctypes.py_object),
+        ("obj", ctypes.c_void_p),
         ("len", ctypes.c_ssize_t),
         ("itemsize", ctypes.c_ssize_t),
         ("readonly", ctypes.c_int),
@@ -385,68 +455,65 @@ if platform.python_implementation() == "CPython":
         ctypes.c_int,
     ]
     ctypes.pythonapi.PyObject_GetBuffer.restype = ctypes.c_int
+    ctypes.pythonapi.PyBuffer_Release.argtypes = [ctypes.POINTER(_PyBuffer)]
+    ctypes.pythonapi.PyBuffer_Release.restype = None
+
+
+_PYBUF_FORMAT = 0x04
+_PYBUF_C_CONTIGUOUS = 0x38
 
 
 def _pybuffer2numpy(frame: _TreelitePyBufferFrame) -> np.ndarray:
+    """Copy a borrowed pybuffer frame into a NumPy array."""
     if platform.python_implementation() != "CPython":
-        raise NotImplementedError("_pybuffer2numpy() not supported on PyPy")
-    if not frame.buf:
-        if frame.format == b"=l":
-            dtype = "int32"
-        elif frame.format == b"=Q":
-            dtype = "uint64"
-        elif frame.format == b"=L":
-            dtype = "uint32"
-        elif frame.format == b"=B":
-            dtype = "uint8"
-        elif frame.format == b"=f":
-            dtype = "float32"
-        elif frame.format == b"=d":
-            dtype = "float64"
-        else:
-            raise RuntimeError(
-                f"Unrecognized format string: {frame.format.decode('utf-8')}"
-            )
-        return np.array([], dtype=dtype)
+        raise NotImplementedError("_pybuffer2numpy() only supported on CPython")
+    address = frame.buf
+    if not address:
+        if frame.nitem:
+            raise ValueError("Nonempty Treelite buffer has a null data pointer")
+        # PyMemoryView_FromBuffer requires a non-null address even for empty arrays.
+        empty_buffer = ctypes.c_byte()
+        address = ctypes.addressof(empty_buffer)
     py_buf = _PyBuffer()
-    py_buf.buf = frame.buf
-    py_buf.obj = ctypes.py_object(frame)
+    py_buf.buf = address
     py_buf.len = frame.nitem * frame.itemsize
     py_buf.itemsize = frame.itemsize
-    py_buf.readonly = 0
+    py_buf.readonly = frame.readonly
     py_buf.ndim = 1
     py_buf.format = frame.format
     py_buf.shape = (ctypes.c_ssize_t * 1)(frame.nitem)
     py_buf.strides = (ctypes.c_ssize_t * 1)(frame.itemsize)
-    py_buf.suboffsets = None
-    py_buf.internal = None
 
-    view: memoryview = ctypes.pythonapi.PyMemoryView_FromBuffer(ctypes.byref(py_buf))
-    return np.asarray(view)
+    with ctypes.pythonapi.PyMemoryView_FromBuffer(ctypes.byref(py_buf)) as view:
+        return np.array(view, copy=True)
 
 
 def _numpy2pybuffer(array: np.ndarray) -> _TreelitePyBufferFrame:
+    """
+    Extract a pybuffer frame from a NumPy array.
+    The frame retains a reference to the NumPy array, so that the address
+    stored in the frame will remain valid.
+    """
     if platform.python_implementation() != "CPython":
-        raise NotImplementedError("_numpy2pybuffer() not supported on PyPy")
-    if len(array.shape) != 1:
-        raise ValueError("Cannot handle NumPy array that has more than 1 dimension")
-    view: memoryview = array.data
+        raise NotImplementedError("_numpy2pybuffer() only supported on CPython")
+    if array.ndim != 1:
+        raise ValueError("Expected a one-dimensional NumPy array")
+    view = memoryview(array)
     buffer = _PyBuffer()
-    if (
+    try:
         ctypes.pythonapi.PyObject_GetBuffer(
-            ctypes.py_object(view),
+            view,
             ctypes.byref(buffer),
-            ctypes.c_int(28),  # PyBUF_RECORDS_RO
+            _PYBUF_C_CONTIGUOUS | _PYBUF_FORMAT,
         )
-        != 0
-    ):
-        raise RuntimeError("Call to PyObject_GetBuffer() failed")
-    frame = _TreelitePyBufferFrame()
-    frame.buf = buffer.buf
-    frame.format = buffer.format
-    frame.itemsize = buffer.itemsize
-    frame.nitem = array.shape[0]
-    return frame
+        frame = _TreelitePyBufferFrame(
+            buffer.buf, buffer.format, buffer.itemsize, buffer.shape[0]
+        )
+        frame._view = view
+        return frame
+    finally:
+        if buffer.obj:
+            ctypes.pythonapi.PyBuffer_Release(ctypes.byref(buffer))
 
 
 class HeaderAccessor:
@@ -475,11 +542,11 @@ class HeaderAccessor:
         Returns
         -------
         field: :py:class:`numpy.ndarray` or :py:class:`str`
-            Value in the field
+            Copy of the field value
             (``str`` for a string field, ``np.ndarray`` for other fields)
         """
         if platform.python_implementation() != "CPython":
-            raise NotImplementedError("get_field() not supported on PyPy")
+            raise NotImplementedError("get_field() only supported on CPython")
         obj = _TreelitePyBufferFrame()
         _check_call(
             _LIB.TreeliteGetHeaderField(
@@ -504,10 +571,10 @@ class HeaderAccessor:
             for the list of fields.
         value:
             New value for the field
-            (``str`` for a string field, ``np.ndarray`` for other fields)
+            (``str`` for a string field, a contiguous one-dimensional array for other fields)
         """
         if platform.python_implementation() != "CPython":
-            raise NotImplementedError("set_field() not supported on PyPy")
+            raise NotImplementedError("set_field() only supported on CPython")
         if isinstance(value, str):
             value = np.frombuffer(value.encode("utf-8"), dtype="S1")
         _check_call(
@@ -548,7 +615,7 @@ class TreeAccessor:
         Returns
         -------
         field: :py:class:`numpy.ndarray`
-            Value in the field
+            Copy of the field value
         """
         obj = _TreelitePyBufferFrame()
         _check_call(
@@ -571,7 +638,7 @@ class TreeAccessor:
             Name of the field. Consult :doc:`the model spec </serialization/v4>`
             for the list of fields.
         value:
-            New value for the field
+            New value for the field as a contiguous one-dimensional array
         """
         _check_call(
             _LIB.TreeliteSetTreeField(

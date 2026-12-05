@@ -348,7 +348,7 @@ def import_model(sklearn_model) -> Model:
         else:
             raise NotImplementedError("Custom init estimator not supported")
         _check_call(
-            _LIB.TreeliteLoadSKLearnGradientBoostingClassifier(
+            _LIB.TreeliteLoadSKLearnGradientBoostingClassifierEx(
                 ctypes.c_int(sklearn_model.n_estimators),
                 ctypes.c_int(sklearn_model.n_features_in_),
                 ctypes.c_int(sklearn_model.n_classes_),
@@ -362,6 +362,7 @@ def import_model(sklearn_model) -> Model:
                 weighted_n_node_samples.as_c_array(),
                 impurity.as_c_array(),
                 base_scores.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+                ctypes.c_float(2.0 if sklearn_model.loss == "exponential" else 1.0),
                 ctypes.byref(handle),
             )
         )

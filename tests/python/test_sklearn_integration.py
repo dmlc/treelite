@@ -462,6 +462,32 @@ def test_skl_impurity():
         )
 
 
+@pytest.mark.parametrize("empty", [True, False], ids=["empty", "partially-missing"])
+def test_skl_export_missing_impurity(empty):
+    """Export missing node impurities as NaN without changing predictions."""
+    X = np.arange(8, dtype=np.float64).reshape(-1, 1)
+    original = RandomForestRegressor(
+        n_estimators=1, max_depth=2, bootstrap=False, random_state=0
+    ).fit(X, X.ravel() ** 2)
+    model = treelite.sklearn.import_model(original)
+    accessor = model.get_tree_accessor(0)
+    expected = original.estimators_[0].tree_.impurity.copy()
+
+    if empty:
+        accessor.set_field("impurity", np.array([], dtype=np.float64))
+        accessor.set_field("impurity_present", np.array([], dtype=np.uint8))
+        expected[:] = np.nan
+    else:
+        present = np.ones(expected.size, dtype=np.uint8)
+        present[::2] = 0
+        accessor.set_field("impurity_present", present)
+        expected[::2] = np.nan
+
+    exported = treelite.sklearn.export_model(model)
+    np.testing.assert_array_equal(exported.estimators_[0].tree_.impurity, expected)
+    np.testing.assert_allclose(exported.predict(X), original.predict(X))
+
+
 @given(
     dataset=standard_regression_datasets(
         n_targets=integers(min_value=1, max_value=3),

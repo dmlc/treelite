@@ -245,7 +245,13 @@ written to the byte sequence in the exact order they appear in the following lis
      - ``sum_hess``: an array of ``double``. ``sum_hess[i]`` indicates the sum of the Hessian values for all data points whose traversal paths include node ``i``. This information is available in XGBoost and is used as a proxy of the number of data points.
      - ``sum_hess_present``: an array of ``bool``.  ``sum_hess_present[i]`` indicates whether ``sum_hess[i]`` is available.
        You may assign an empty array (length 0) to ``sum_hess`` and ``sum_hess_present`` if Hessian sum is unavailable for all nodes.
-     - ``gain``: an array of ``double``.  ``gain[i]`` indicates the change in the loss function that is attributed to the particular split at node ``i``.
+     - ``gain``: an array of ``double``.  ``gain[i]`` represents a measure of fitness for the particular split at node ``i``.
+
+       .. note:: Interpretation of ``gain`` differs for random forests and gradient boosted trees
+
+         - For random forests, ``gain[i]`` represents the decrease in the impurity measure due to the split.
+         - For gradient boosted trees, ``gain[i]`` represents the decrease in the loss function due to the split.
+
      - ``gain_present``: an array of ``bool``. ``gain_present[i]`` indicates whether ``gain[i]`` is present.
        You may assign an empty array (length 0) to ``gain`` and ``gain_present`` if gain is unavailable for all nodes.
 
@@ -253,9 +259,23 @@ written to the byte sequence in the exact order they appear in the following lis
 
      - ``num_opt_field_per_tree``: single ``int32_t`` scalar. Set this value to ``0``, to indicate the lack of optional fields.
 
-   * Extension slot 3: Per-node optional fields. This field is currently not used.
+   * Extension slot 3: Per-node optional fields.
 
-     - ``num_opt_field_per_node``: single ``int32_t`` scalar. Set this value to ``0``, to indicate the lack of optional fields.
+     - ``num_opt_field_per_node``: single ``int32_t`` scalar. This value indicates the number of optional fields
+       the model contains. The list of possible optional fields is given below.
+
+       - ``impurity``: an array of ``double``. ``impurity[i]`` represents the value of the impurity measure at
+         node ``i``.
+
+         .. note:: Interpretation of ``impurity`` differs for random forests and gradient boosted trees
+
+           - For random forests, ``impurity[i]`` represents how mixed or heterogeneous the target values for the data points
+             associated with the node. Impurity 0 would mean that every data point has the same target value.
+           - For gradient boosted trees, ``impurity[i]`` represents the variance of the negative loss gradients.
+             Many gradient boosting libraries (such as XGBoost) omit this information.
+
+       - ``impurity_present``: an array of ``bool``. ``impurity_present[i]`` indicates where ``impurity[i]`` is present.
+         If ``impurity`` field is present, ``impurity_present`` field must be present as well.
 
 #. Tree 1: Use the same set of fields as Tree 0.
 #. Other trees ...

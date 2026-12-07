@@ -250,7 +250,10 @@ written to the byte sequence in the exact order they appear in the following lis
        .. note:: Interpretation of ``gain`` differs for random forests and gradient boosted trees
 
          - For random forests, ``gain[i]`` represents the decrease in the impurity measure due to the split.
-         - For gradient boosted trees, ``gain[i]`` represents the decrease in the loss function due to the split.
+         - For gradient boosted trees, ``gain[i]`` can represent one of the following:
+
+           * Decrease in the training objective; OR
+           * Decrease in the impurity (which for gradient boosting is defined to be the variance of the negative loss gradients).
 
      - ``gain_present``: an array of ``bool``. ``gain_present[i]`` indicates whether ``gain[i]`` is present.
        You may assign an empty array (length 0) to ``gain`` and ``gain_present`` if gain is unavailable for all nodes.

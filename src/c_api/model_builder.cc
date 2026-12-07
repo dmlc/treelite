@@ -108,6 +108,13 @@ int TreeliteModelBuilderGain(TreeliteModelBuilderHandle model_builder, double ga
   API_END();
 }
 
+int TreeliteModelBuilderImpurity(TreeliteModelBuilderHandle model_builder, double impurity) {
+  API_BEGIN();
+  auto* builder_ = static_cast<treelite::model_builder::ModelBuilder*>(model_builder);
+  builder_->Impurity(impurity);
+  API_END();
+}
+
 int TreeliteModelBuilderDataCount(
     TreeliteModelBuilderHandle model_builder, std::uint64_t data_count) {
   API_BEGIN();

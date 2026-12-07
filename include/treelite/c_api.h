@@ -613,6 +613,14 @@ TREELITE_DLL int TreeliteModelBuilderLeafVectorFloat64(
  */
 TREELITE_DLL int TreeliteModelBuilderGain(TreeliteModelBuilderHandle model_builder, double gain);
 /*!
+ * \brief Specify the impurity associated with the current node
+ * \param model_builder Model builder object
+ * \param impurity Impurity
+ * \return 0 for success, -1 for failure
+ */
+TREELITE_DLL int TreeliteModelBuilderImpurity(
+    TreeliteModelBuilderHandle model_builder, double impurity);
+/*!
  * \brief Specify the number of data points (samples) that are mapped to the current node.
  * \param model_builder Model builder object
  * \param data_count Number of data points

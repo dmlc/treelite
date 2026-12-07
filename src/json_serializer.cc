@@ -140,6 +140,10 @@ void WriteNode(
     writer.Key("gain");
     writer.Double(tree.Gain(node_id));
   }
+  if (tree.HasImpurity(node_id)) {
+    writer.Key("impurity");
+    writer.Double(tree.Impurity(node_id));
+  }
 
   writer.EndObject();
 }

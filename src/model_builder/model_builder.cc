@@ -262,6 +262,13 @@ class ModelBuilderImpl : public ModelBuilder {
     current_tree_.SetGain(current_node_id_, gain);
   }
 
+  void Impurity(double impurity) override {
+    CheckStateWithDiagnostic("Impurity()",
+        {ModelBuilderState::kExpectDetail, ModelBuilderState::kNodeComplete}, current_state_);
+
+    current_tree_.SetImpurity(current_node_id_, impurity);
+  }
+
   void DataCount(std::uint64_t data_count) override {
     CheckStateWithDiagnostic("DataCount()",
         {ModelBuilderState::kExpectDetail, ModelBuilderState::kNodeComplete}, current_state_);

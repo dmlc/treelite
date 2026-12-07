@@ -1,5 +1,5 @@
 /*!
- * Copyright (c) 2020-2023 by Contributors
+ * Copyright (c) 2020-2026 by Contributors
  * \file tree.h
  * \brief Implementation for treelite/tree.h
  * \author Hyunsu Cho
@@ -95,6 +95,10 @@ inline int Tree<ThresholdType, LeafOutputType>::AllocNode() {
   if (!gain_present_.Empty()) {
     gain_.PushBack(0);
     gain_present_.PushBack(false);
+  }
+  if (!impurity_present_.Empty()) {
+    impurity_.PushBack(0);
+    impurity_present_.PushBack(false);
   }
 
   return num_nodes++;
@@ -206,6 +210,16 @@ inline void Tree<ThresholdType, LeafOutputType>::SetGain(int nid, double gain) {
   }
   gain_.at(nid) = gain;
   gain_present_.at(nid) = true;
+}
+
+template <typename ThresholdType, typename LeafOutputType>
+inline void Tree<ThresholdType, LeafOutputType>::SetImpurity(int nid, double impurity) {
+  if (impurity_present_.Empty()) {
+    impurity_present_.Resize(num_nodes, false);
+    impurity_.Resize(num_nodes);
+  }
+  impurity_.at(nid) = impurity;
+  impurity_present_.at(nid) = true;
 }
 
 template <typename ThresholdType, typename LeafOutputType>

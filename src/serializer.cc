@@ -86,6 +86,7 @@ struct NodeV3 {
 char const* categorical_info_field_names[]
     = {"cat_kind", "int_cat_values", "int_cat_feature_segments", "int_cat_type", "int_sorted_idx",
         "str_cat_values", "str_cat_offsets", "str_cat_feature_segments", "str_sorted_idx"};
+char const* node_impurity_field_names[] = {"impurity", "impurity_present"};
 
 template <typename MixIn>
 class Serializer {
@@ -188,12 +189,16 @@ class Serializer {
     mixin_->SerializeArray(&tree.gain_present_);
 
     /* Extension slot 2: Per-tree optional fields -- to be added later */
-    tree.num_opt_field_per_tree_ = 0;
+    tree.num_opt_field_per_tree_ = kNumOptionalFieldPerTree;
     mixin_->SerializeScalar(&tree.num_opt_field_per_tree_);
 
-    /* Extension slot 3: Per-node optional fields -- to be added later */
-    tree.num_opt_field_per_node_ = 0;
+    /* Extension slot 3: Per-node optional fields */
+    tree.num_opt_field_per_node_ = kNumOptionalFieldPerNode;
     mixin_->SerializeScalar(&tree.num_opt_field_per_node_);
+    mixin_->SerializeStringConstant(node_impurity_field_names[0]);
+    mixin_->SerializeArray(&tree.impurity_, true);
+    mixin_->SerializeStringConstant(node_impurity_field_names[1]);
+    mixin_->SerializeArray(&tree.impurity_present_, true);
   }
 
  private:
@@ -349,12 +354,19 @@ class Deserializer {
       mixin_->SkipOptionalField();
     }
 
-    /* Extension slot 3: Per-node optional fields -- to be added later */
+    /* Extension slot 3: Per-node optional fields */
     mixin_->DeserializeScalar(&tree.num_opt_field_per_node_);
     // Ignore extra fields; the input is likely from a later version of Treelite
     for (std::int32_t i = 0; i < tree.num_opt_field_per_node_; ++i) {
       mixin_->DeserializeString(&opt_field_name);
-      mixin_->SkipOptionalField();
+      if (opt_field_name == "impurity") {
+        mixin_->DeserializeArray(&tree.impurity_, true);
+      } else if (opt_field_name == "impurity_present") {
+        mixin_->DeserializeArray(&tree.impurity_present_, true);
+      } else {
+        // Unrecognized optional field
+        mixin_->SkipOptionalField();
+      }
     }
   }
 

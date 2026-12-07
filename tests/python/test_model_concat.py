@@ -136,3 +136,43 @@ def test_model_concat_with_mismatched_tree_types():
         match=r"Model object .* has a different type than the first model object",
     ):
         treelite.Model.concatenate(model_objs)
+
+
+def test_model_concat_preserves_impurity():
+    """Concatenation preserves impurity values and their presence masks."""
+    sklearn_ensemble = pytest.importorskip("sklearn.ensemble")
+    X = np.arange(12, dtype=np.float64).reshape(-1, 1)
+    models = []
+    for seed, num_trees in [(0, 2), (1, 3)]:
+        forest = sklearn_ensemble.RandomForestRegressor(
+            n_estimators=num_trees, max_depth=3, random_state=seed
+        ).fit(X, X.ravel() ** 2)
+        model = treelite.sklearn.import_model(forest)
+        for tree_id, estimator in enumerate(forest.estimators_):
+            accessor = model.get_tree_accessor(tree_id)
+            np.testing.assert_array_equal(
+                accessor.get_field("impurity"), estimator.tree_.impurity
+            )
+            np.testing.assert_array_equal(
+                accessor.get_field("impurity_present"),
+                np.ones(estimator.tree_.node_count, dtype=np.uint8),
+            )
+        models.append(model)
+
+    accessor = models[0].get_tree_accessor(0)
+    present = accessor.get_field("impurity_present").copy()
+    present[::2] = 0
+    accessor.set_field("impurity_present", present)
+
+    concatenated = treelite.Model.concatenate(models)
+    assert concatenated.num_tree == sum(model.num_tree for model in models)
+    output_tree_id = 0
+    for model in models:
+        for tree_id in range(model.num_tree):
+            source = model.get_tree_accessor(tree_id)
+            result = concatenated.get_tree_accessor(output_tree_id)
+            for field in ("impurity", "impurity_present"):
+                np.testing.assert_array_equal(
+                    result.get_field(field), source.get_field(field)
+                )
+            output_tree_id += 1

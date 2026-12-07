@@ -55,9 +55,11 @@ inline Tree<ThresholdType, LeafOutputType> Tree<ThresholdType, LeafOutputType>::
   tree.data_count_ = data_count_.Clone();
   tree.sum_hess_ = sum_hess_.Clone();
   tree.gain_ = gain_.Clone();
+  tree.impurity_ = impurity_.Clone();
   tree.data_count_present_ = data_count_present_.Clone();
   tree.sum_hess_present_ = sum_hess_present_.Clone();
   tree.gain_present_ = gain_present_.Clone();
+  tree.impurity_present_ = impurity_present_.Clone();
 
   tree.has_categorical_split_ = has_categorical_split_;
   tree.num_opt_field_per_tree_ = num_opt_field_per_tree_;

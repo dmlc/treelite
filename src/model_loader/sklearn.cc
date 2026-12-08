@@ -213,8 +213,10 @@ std::unique_ptr<Model> LoadSKLearnModel(MixIn& mixin, int n_trees, int n_feature
             << "split_index too large";
         builder->NumericalTest(static_cast<std::int32_t>(split_index), split_cond, true,
             Operator::kLE, left_child_id, right_child_id);
-        builder->Gain(SplitGain(weighted_n_node_samples[tree_id], impurity[tree_id], node_id,
-            left_child_id, right_child_id));
+        if (HasFiniteSplitImpurities(impurity[tree_id], node_id, left_child_id, right_child_id)) {
+          builder->Gain(SplitGain(weighted_n_node_samples[tree_id], impurity[tree_id], node_id,
+              left_child_id, right_child_id));
+        }
       }
       if (std::isfinite(impurity[tree_id][node_id])) {
         builder->Impurity(impurity[tree_id][node_id]);

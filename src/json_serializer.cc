@@ -138,8 +138,11 @@ void WriteNode(
     writer.Double(tree.SumHess(node_id));
   }
   if (tree.HasGain(node_id)) {
-    writer.Key("gain");
-    writer.Double(tree.Gain(node_id));
+    auto gain = tree.Gain(node_id);
+    if (std::isfinite(gain)) {
+      writer.Key("gain");
+      writer.Double(gain);
+    }
   }
   if (tree.HasImpurity(node_id)) {
     auto impurity = tree.Impurity(node_id);

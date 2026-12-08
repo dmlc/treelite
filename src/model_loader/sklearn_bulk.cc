@@ -203,7 +203,9 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
     tree.impurity_present_.PushBack(std::isfinite(impurity[node_id]));
 
     // Calculate and set gain for internal nodes
-    if (!is_leaf) {
+    if (!is_leaf
+        && model_loader::sklearn::detail::HasFiniteSplitImpurities(
+            impurity, node_id, left_child, right_child)) {
       tree.gain_.PushBack(model_loader::sklearn::detail::SplitGain(
           weighted_n_node_samples, impurity, node_id, left_child, right_child));
       tree.gain_present_.PushBack(true);

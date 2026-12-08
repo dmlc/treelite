@@ -368,6 +368,12 @@ class Deserializer {
         mixin_->SkipOptionalField();
       }
     }
+    TREELITE_CHECK_EQ(tree.impurity_.Size(), tree.impurity_present_.Size())
+        << "impurity and impurity_present must have the same number of entries";
+    if (!tree.impurity_.Empty()) {
+      TREELITE_CHECK_EQ(tree.impurity_.Size(), static_cast<std::size_t>(tree.num_nodes))
+          << "impurity arrays must have one entry per node";
+    }
   }
 
  private:

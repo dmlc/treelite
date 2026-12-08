@@ -265,7 +265,7 @@ written to the byte sequence in the exact order they appear in the following lis
    * Extension slot 3: Per-node optional fields.
 
      - ``num_opt_field_per_node``: single ``int32_t`` scalar. This value indicates the number of optional fields
-       the model contains. The list of possible optional fields is given below.
+       the tree contains. The list of possible optional fields is given below.
 
        - ``impurity``: an array of ``double``. ``impurity[i]`` represents the value of the impurity measure at
          node ``i``.

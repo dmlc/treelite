@@ -291,6 +291,7 @@ def export_model(model: Model) -> Any:
     clf = estimator_class()
     state = {
         "estimators_": estimators,
+        "n_estimators": n_trees,
         "n_outputs_": n_targets,
         "n_features_in_": n_features,
         "_sklearn_version": sklearn_version,

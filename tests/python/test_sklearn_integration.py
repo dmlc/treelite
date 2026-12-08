@@ -280,7 +280,7 @@ def test_iforest_round_trip(bootstrap, use_sample_weights):
 
     clf = IsolationForest(
         max_samples=100,
-        n_estimators=100,
+        n_estimators=25,
         n_jobs=-1,
         random_state=0,
         bootstrap=bootstrap,

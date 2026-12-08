@@ -10,6 +10,7 @@
  * for large models with many trees and nodes.
  */
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -199,7 +200,7 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
     tree.sum_hess_.PushBack(weighted_n_node_samples[node_id]);
     tree.sum_hess_present_.PushBack(true);
     tree.impurity_.PushBack(impurity[node_id]);
-    tree.impurity_present_.PushBack(true);
+    tree.impurity_present_.PushBack(std::isfinite(impurity[node_id]));
 
     // Calculate and set gain for internal nodes
     if (!is_leaf) {

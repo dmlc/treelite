@@ -487,6 +487,12 @@ def test_skl_export_missing_impurity(empty):
     np.testing.assert_array_equal(exported.estimators_[0].tree_.impurity, expected)
     np.testing.assert_allclose(exported.predict(X), original.predict(X))
 
+    reimported = treelite.sklearn.import_model(exported)
+    np.testing.assert_array_equal(
+        reimported.get_tree_accessor(0).get_field("impurity_present"),
+        np.isfinite(expected),
+    )
+
 
 @given(
     dataset=standard_regression_datasets(

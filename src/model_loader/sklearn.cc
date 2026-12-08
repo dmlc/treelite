@@ -6,6 +6,7 @@
  */
 #include "detail/sklearn.h"
 
+#include <cmath>
 #include <cstdint>
 #include <experimental/mdspan>
 #include <functional>
@@ -215,7 +216,9 @@ std::unique_ptr<Model> LoadSKLearnModel(MixIn& mixin, int n_trees, int n_feature
         builder->Gain(SplitGain(weighted_n_node_samples[tree_id], impurity[tree_id], node_id,
             left_child_id, right_child_id));
       }
-      builder->Impurity(impurity[tree_id][node_id]);
+      if (std::isfinite(impurity[tree_id][node_id])) {
+        builder->Impurity(impurity[tree_id][node_id]);
+      }
       builder->DataCount(sample_cnt);
       builder->SumHess(weighted_sample_cnt);
       builder->EndNode();

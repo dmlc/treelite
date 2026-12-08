@@ -297,7 +297,7 @@ def test_iforest_round_trip(bootstrap, use_sample_weights):
 
     clf = IsolationForest(
         max_samples=100,
-        n_estimators=100,
+        n_estimators=25,
         n_jobs=-1,
         random_state=0,
         bootstrap=bootstrap,
@@ -309,6 +309,7 @@ def test_iforest_round_trip(bootstrap, use_sample_weights):
     tl_model = treelite.sklearn.import_model(clf)
     exported_model = treelite.sklearn.export_model(tl_model)
     assert type(exported_model) is type(clf)
+    assert exported_model.n_estimators == len(clf.estimators_)
     assert len(clf.estimators_) == len(exported_model.estimators_)
     for old_tree, new_tree in zip(
         clf.estimators_, exported_model.estimators_, strict=True
@@ -584,6 +585,7 @@ def test_random_forest_classifier_round_trip(dataset, n_estimators):
     clf2 = treelite.sklearn.export_model(tl_model)
 
     assert type(clf) is type(clf2)
+    assert clf2.n_estimators == len(clf.estimators_)
     assert len(clf.estimators_) == len(clf2.estimators_)
 
     np.testing.assert_array_equal(clf.classes_, clf2.classes_)

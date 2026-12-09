@@ -98,7 +98,7 @@ inline int Tree<ThresholdType, LeafOutputType>::AllocNode() {
     gain_present_.PushBack(false);
   }
   if (!impurity_.Empty()) {
-    impurity_.PushBack(0);
+    impurity_.PushBack(std::numeric_limits<double>::quiet_NaN());
   }
 
   return num_nodes++;
@@ -223,7 +223,7 @@ inline void Tree<ThresholdType, LeafOutputType>::SetGain(int nid, double gain) {
 template <typename ThresholdType, typename LeafOutputType>
 inline void Tree<ThresholdType, LeafOutputType>::SetImpurity(int nid, double impurity) {
   if (impurity_.Empty()) {
-    impurity_.Resize(num_nodes);
+    impurity_.Resize(num_nodes, std::numeric_limits<double>::quiet_NaN());
   }
   impurity_.at(nid) = impurity;
 }

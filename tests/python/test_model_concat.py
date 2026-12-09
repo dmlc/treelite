@@ -139,7 +139,7 @@ def test_model_concat_with_mismatched_tree_types():
 
 
 def test_model_concat_preserves_impurity():
-    """Concatenation preserves impurity values and their presence masks."""
+    """Concatenation preserves impurity values"""
     sklearn_ensemble = pytest.importorskip("sklearn.ensemble")
     X = np.arange(12, dtype=np.float64).reshape(-1, 1)
     models = []
@@ -153,16 +153,7 @@ def test_model_concat_preserves_impurity():
             np.testing.assert_array_equal(
                 accessor.get_field("impurity"), estimator.tree_.impurity
             )
-            np.testing.assert_array_equal(
-                accessor.get_field("impurity_present"),
-                np.ones(estimator.tree_.node_count, dtype=np.uint8),
-            )
         models.append(model)
-
-    accessor = models[0].get_tree_accessor(0)
-    present = accessor.get_field("impurity_present").copy()
-    present[::2] = 0
-    accessor.set_field("impurity_present", present)
 
     concatenated = treelite.Model.concatenate(models)
     assert concatenated.num_tree == sum(model.num_tree for model in models)
@@ -171,8 +162,7 @@ def test_model_concat_preserves_impurity():
         for tree_id in range(model.num_tree):
             source = model.get_tree_accessor(tree_id)
             result = concatenated.get_tree_accessor(output_tree_id)
-            for field in ("impurity", "impurity_present"):
-                np.testing.assert_array_equal(
-                    result.get_field(field), source.get_field(field)
-                )
+            np.testing.assert_array_equal(
+                result.get_field("impurity"), source.get_field("impurity")
+            )
             output_tree_id += 1

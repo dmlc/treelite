@@ -59,7 +59,6 @@ inline Tree<ThresholdType, LeafOutputType> Tree<ThresholdType, LeafOutputType>::
   tree.data_count_present_ = data_count_present_.Clone();
   tree.sum_hess_present_ = sum_hess_present_.Clone();
   tree.gain_present_ = gain_present_.Clone();
-  tree.impurity_present_ = impurity_present_.Clone();
 
   tree.has_categorical_split_ = has_categorical_split_;
   tree.num_opt_field_per_tree_ = num_opt_field_per_tree_;
@@ -98,9 +97,8 @@ inline int Tree<ThresholdType, LeafOutputType>::AllocNode() {
     gain_.PushBack(0);
     gain_present_.PushBack(false);
   }
-  if (!impurity_present_.Empty()) {
+  if (!impurity_.Empty()) {
     impurity_.PushBack(0);
-    impurity_present_.PushBack(false);
   }
 
   return num_nodes++;
@@ -127,6 +125,14 @@ inline void Tree<ThresholdType, LeafOutputType>::Init() {
   category_list_.Clear();
   category_list_begin_.Clear();
   category_list_end_.Clear();
+
+  data_count_.Clear();
+  data_count_present_.Clear();
+  sum_hess_.Clear();
+  sum_hess_present_.Clear();
+  gain_.Clear();
+  gain_present_.Clear();
+  impurity_.Clear();
 }
 
 template <typename ThresholdType, typename LeafOutputType>
@@ -216,12 +222,10 @@ inline void Tree<ThresholdType, LeafOutputType>::SetGain(int nid, double gain) {
 
 template <typename ThresholdType, typename LeafOutputType>
 inline void Tree<ThresholdType, LeafOutputType>::SetImpurity(int nid, double impurity) {
-  if (impurity_present_.Empty()) {
-    impurity_present_.Resize(num_nodes, false);
+  if (impurity_.Empty()) {
     impurity_.Resize(num_nodes);
   }
   impurity_.at(nid) = impurity;
-  impurity_present_.at(nid) = true;
 }
 
 template <typename ThresholdType, typename LeafOutputType>

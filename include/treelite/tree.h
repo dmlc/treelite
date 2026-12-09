@@ -78,7 +78,7 @@ struct Version {
 
 constexpr std::int32_t kNumOptionalFieldPerModel = 9;
 constexpr std::int32_t kNumOptionalFieldPerTree = 0;
-constexpr std::int32_t kNumOptionalFieldPerNode = 2;
+constexpr std::int32_t kNumOptionalFieldPerNode = 1;
 
 /*! \brief in-memory representation of a decision tree */
 template <typename ThresholdType, typename LeafOutputType>
@@ -129,7 +129,6 @@ class Tree {
   ContiguousArray<bool> data_count_present_;
   ContiguousArray<bool> sum_hess_present_;
   ContiguousArray<bool> gain_present_;
-  ContiguousArray<bool> impurity_present_;
 
   bool has_categorical_split_{false};
 
@@ -327,11 +326,10 @@ class Tree {
     return gain_[nid];
   }
   /*!
-   * \brief Test whether this node has impurity value
-   * \param nid ID of node being queried
+   * \brief Test whether this tree has impurity value
    */
-  inline bool HasImpurity(int nid) const {
-    return !impurity_present_.Empty() && impurity_present_[nid];
+  inline bool HasImpurity() const {
+    return !impurity_.Empty();
   }
   /*!
    * \brief Get impurity value

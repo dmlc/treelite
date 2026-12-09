@@ -66,7 +66,6 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
   tree.gain_.Clear();
   tree.gain_present_.Clear();
   tree.impurity_.Clear();
-  tree.impurity_present_.Clear();
 
   // Pre-allocate with exact sizes - avoid dynamic resizing
   tree.node_type_.Reserve(n_nodes);
@@ -91,7 +90,6 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
   tree.gain_.Reserve(n_nodes);
   tree.gain_present_.Reserve(n_nodes);
   tree.impurity_.Reserve(n_nodes);
-  tree.impurity_present_.Reserve(n_nodes);
 
   // Calculate leaf vector size for classifiers
   int const leaf_vector_size = n_targets * max_num_class;
@@ -200,7 +198,6 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
     tree.sum_hess_.PushBack(weighted_n_node_samples[node_id]);
     tree.sum_hess_present_.PushBack(true);
     tree.impurity_.PushBack(impurity[node_id]);
-    tree.impurity_present_.PushBack(std::isfinite(impurity[node_id]));
 
     // Calculate and set gain for internal nodes
     if (!is_leaf

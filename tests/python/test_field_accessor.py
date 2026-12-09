@@ -112,9 +112,8 @@ def test_getter_setter():
             "gain": np.array([], dtype=np.float64),
             "gain_present": np.array([], dtype=np.uint8),
             "impurity": np.array([], dtype=np.float64),
-            "impurity_present": np.array([], dtype=np.uint8),
             "num_opt_field_per_tree": 0,
-            "num_opt_field_per_node": 2,
+            "num_opt_field_per_node": 1,
         }
         for k, v in expected_values.items():
             if isinstance(v, np.ndarray):

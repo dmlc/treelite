@@ -103,8 +103,6 @@ def _export_tree(
     if impurity.size == 0:
         nodes["impurity"] = np.full((n_nodes,), fill_value=np.nan, dtype=np.float64)
     else:
-        impurity_mask = tree_accessor.get_field("impurity_present").astype(np.bool_)
-        impurity[~impurity_mask] = np.nan
         nodes["impurity"] = impurity
 
     data_count = tree_accessor.get_field("data_count").astype(np.intp)

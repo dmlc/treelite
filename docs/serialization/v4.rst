@@ -277,11 +277,6 @@ written to the byte sequence in the exact order they appear in the following lis
            - For gradient boosted trees, ``impurity[i]`` represents the variance of the negative loss gradients.
              Many gradient boosting libraries (such as XGBoost) omit this information.
 
-       - ``impurity_present``: an array of ``bool``. ``impurity_present[i]`` indicates where ``impurity[i]`` is present.
-         If ``impurity`` field is present, ``impurity_present`` field must be present as well.
-         It is possible that both ``impurity`` and ``impurity_present`` arrays are empty; this means that impurity is
-         unavailable for all nodes.
-
 #. Tree 1: Use the same set of fields as Tree 0.
 #. Other trees ...
 

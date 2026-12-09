@@ -86,7 +86,7 @@ struct NodeV3 {
 char const* categorical_info_field_names[]
     = {"cat_kind", "int_cat_values", "int_cat_feature_segments", "int_cat_type", "int_sorted_idx",
         "str_cat_values", "str_cat_offsets", "str_cat_feature_segments", "str_sorted_idx"};
-char const* node_impurity_field_names[] = {"impurity", "impurity_present"};
+char const* node_impurity_field_name = "impurity";
 
 template <typename MixIn>
 class Serializer {
@@ -195,10 +195,8 @@ class Serializer {
     /* Extension slot 3: Per-node optional fields */
     tree.num_opt_field_per_node_ = kNumOptionalFieldPerNode;
     mixin_->SerializeScalar(&tree.num_opt_field_per_node_);
-    mixin_->SerializeStringConstant(node_impurity_field_names[0]);
+    mixin_->SerializeStringConstant(node_impurity_field_name);
     mixin_->SerializeArray(&tree.impurity_, true);
-    mixin_->SerializeStringConstant(node_impurity_field_names[1]);
-    mixin_->SerializeArray(&tree.impurity_present_, true);
   }
 
  private:
@@ -361,15 +359,11 @@ class Deserializer {
       mixin_->DeserializeString(&opt_field_name);
       if (opt_field_name == "impurity") {
         mixin_->DeserializeArray(&tree.impurity_, true);
-      } else if (opt_field_name == "impurity_present") {
-        mixin_->DeserializeArray(&tree.impurity_present_, true);
       } else {
         // Unrecognized optional field
         mixin_->SkipOptionalField();
       }
     }
-    TREELITE_CHECK_EQ(tree.impurity_.Size(), tree.impurity_present_.Size())
-        << "impurity and impurity_present must have the same number of entries";
     if (!tree.impurity_.Empty()) {
       TREELITE_CHECK_EQ(tree.impurity_.Size(), static_cast<std::size_t>(tree.num_nodes))
           << "impurity arrays must have one entry per node";

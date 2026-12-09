@@ -144,7 +144,8 @@ void WriteNode(
       writer.Double(gain);
     }
   }
-  if (tree.HasImpurity(node_id)) {
+
+  if (tree.HasImpurity()) {
     auto impurity = tree.Impurity(node_id);
     if (std::isfinite(impurity)) {
       writer.Key("impurity");

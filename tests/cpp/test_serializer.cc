@@ -126,12 +126,16 @@ void SerializerRoundTrip_TreeStump() {
   builder->StartTree();
   builder->StartNode(0);
   builder->NumericalTest(0, 0.0, true, Operator::kLT, 1, 2);
+  builder->Gain(1.0);
+  builder->Impurity(1.0);
   builder->EndNode();
   builder->StartNode(1);
   builder->LeafScalar(1.0);
+  builder->Impurity(0.0);
   builder->EndNode();
   builder->StartNode(2);
   builder->LeafScalar(2.0);
+  builder->Impurity(0.0);
   builder->EndNode();
   builder->EndTree();
 
@@ -175,13 +179,17 @@ void SerializerRoundTrip_TreeStump() {
                     "comparison_op": "<",
                     "threshold": {threshold},
                     "left_child": 1,
-                    "right_child": 2
+                    "right_child": 2,
+                    "gain": 1.0,
+                    "impurity": 1.0
                 }}, {{
                     "node_id": 1,
-                    "leaf_value": {leaf_value0}
+                    "leaf_value": {leaf_value0},
+                    "impurity": 0.0
                 }}, {{
                     "node_id": 2,
-                    "leaf_value": {leaf_value1}
+                    "leaf_value": {leaf_value1},
+                    "impurity": 0.0
                 }}]
         }}]
   }}
@@ -737,8 +745,10 @@ TEST(SerializerForwardCompatibility, TreeStump) {
       num_opt_field_per_model_offset + 2 * num_model_optional_fields + 24};
   std::vector<std::size_t> num_opt_field_per_node_offset{num_opt_field_per_tree_offset[0] + 1};
   for (std::size_t i = 1; i < num_tree; ++i) {
-    num_opt_field_per_tree_offset.push_back(num_opt_field_per_tree_offset.back() + 25);
-    num_opt_field_per_node_offset.push_back(num_opt_field_per_node_offset.back() + 25);
+    // Each optional field occupies two frames: its name and its value.
+    num_opt_field_per_tree_offset.push_back(
+        num_opt_field_per_tree_offset.back() + 25 + 2 * kNumOptionalFieldPerNode);
+    num_opt_field_per_node_offset.push_back(num_opt_field_per_tree_offset.back() + 1);
   }
 
   /* Insert new optional fields to the extension slots */

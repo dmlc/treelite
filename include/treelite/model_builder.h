@@ -116,6 +116,11 @@ class ModelBuilder {
    */
   virtual void Gain(double gain) = 0;
   /*!
+   * \brief Specify the impurity measure for the current node
+   * \param impurity Impurity
+   */
+  virtual void Impurity(double impurity) = 0;
+  /*!
    * \brief Specify the number of data points (samples) that are mapped to the current node.
    * \param data_count Number of data points
    */

@@ -1,5 +1,5 @@
 /*!
- * Copyright (c) 2017-2023 by Contributors
+ * Copyright (c) 2017-2026 by Contributors
  * \file tree.h
  * \brief model structure for tree ensemble
  * \author Hyunsu Cho
@@ -78,7 +78,7 @@ struct Version {
 
 constexpr std::int32_t kNumOptionalFieldPerModel = 9;
 constexpr std::int32_t kNumOptionalFieldPerTree = 0;
-constexpr std::int32_t kNumOptionalFieldPerNode = 0;
+constexpr std::int32_t kNumOptionalFieldPerNode = 1;
 
 /*! \brief in-memory representation of a decision tree */
 template <typename ThresholdType, typename LeafOutputType>
@@ -125,6 +125,7 @@ class Tree {
   ContiguousArray<std::uint64_t> data_count_;
   ContiguousArray<double> sum_hess_;
   ContiguousArray<double> gain_;
+  ContiguousArray<double> impurity_;
   ContiguousArray<bool> data_count_present_;
   ContiguousArray<bool> sum_hess_present_;
   ContiguousArray<bool> gain_present_;
@@ -325,6 +326,19 @@ class Tree {
     return gain_[nid];
   }
   /*!
+   * \brief Test whether this tree has impurity value
+   */
+  inline bool HasImpurity() const {
+    return !impurity_.Empty();
+  }
+  /*!
+   * \brief Get impurity value
+   * \param nid ID of node being queried
+   */
+  inline double Impurity(int nid) const {
+    return impurity_[nid];
+  }
+  /*!
    * \brief Test whether the list given by CategoryList(nid) is associated with the right
    *        child node or the left child node
    * \param nid ID of node being queried
@@ -406,6 +420,12 @@ class Tree {
    * \param gain Gain value
    */
   inline void SetGain(int nid, double gain);
+  /*!
+   * \brief Set the impurity value of the node
+   * \param nid ID of node being updated
+   * \param impurity impurity value
+   */
+  inline void SetImpurity(int nid, double impurity);
 };
 
 /*! \brief Typed portion of the model class */

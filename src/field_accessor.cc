@@ -212,6 +212,8 @@ PyBufferFrame GetTreeFieldImpl(ModelPreset<ThresholdType, LeafOutputType>& model
     return GetPyBufferFromArray(&tree.gain_);
   } else if (name == "gain_present") {
     return GetPyBufferFromArray(&tree.gain_present_);
+  } else if (name == "impurity") {
+    return GetPyBufferFromArray(&tree.impurity_);
   } else if (name == "num_opt_field_per_tree") {
     tree.num_opt_field_per_tree_ = kNumOptionalFieldPerTree;
     return GetPyBufferFromScalar(&tree.num_opt_field_per_tree_);
@@ -279,6 +281,8 @@ void SetTreeFieldImpl(ModelPreset<ThresholdType, LeafOutputType>& model_preset,
     InitArrayFromPyBufferWithCopy(&tree.gain_, frame);
   } else if (name == "gain_present") {
     InitArrayFromPyBufferWithCopy(&tree.gain_present_, frame);
+  } else if (name == "impurity") {
+    InitArrayFromPyBufferWithCopy(&tree.impurity_, frame);
   } else {
     TREELITE_LOG(FATAL) << "Unknown field: " << name;
   }

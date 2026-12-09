@@ -1,5 +1,5 @@
 /*!
- * Copyright (c) 2020-2023 by Contributors
+ * Copyright (c) 2020-2026 by Contributors
  * \file tree.h
  * \brief Implementation for treelite/tree.h
  * \author Hyunsu Cho
@@ -55,6 +55,7 @@ inline Tree<ThresholdType, LeafOutputType> Tree<ThresholdType, LeafOutputType>::
   tree.data_count_ = data_count_.Clone();
   tree.sum_hess_ = sum_hess_.Clone();
   tree.gain_ = gain_.Clone();
+  tree.impurity_ = impurity_.Clone();
   tree.data_count_present_ = data_count_present_.Clone();
   tree.sum_hess_present_ = sum_hess_present_.Clone();
   tree.gain_present_ = gain_present_.Clone();
@@ -96,6 +97,9 @@ inline int Tree<ThresholdType, LeafOutputType>::AllocNode() {
     gain_.PushBack(0);
     gain_present_.PushBack(false);
   }
+  if (!impurity_.Empty()) {
+    impurity_.PushBack(std::numeric_limits<double>::quiet_NaN());
+  }
 
   return num_nodes++;
 }
@@ -121,6 +125,14 @@ inline void Tree<ThresholdType, LeafOutputType>::Init() {
   category_list_.Clear();
   category_list_begin_.Clear();
   category_list_end_.Clear();
+
+  data_count_.Clear();
+  data_count_present_.Clear();
+  sum_hess_.Clear();
+  sum_hess_present_.Clear();
+  gain_.Clear();
+  gain_present_.Clear();
+  impurity_.Clear();
 }
 
 template <typename ThresholdType, typename LeafOutputType>
@@ -206,6 +218,14 @@ inline void Tree<ThresholdType, LeafOutputType>::SetGain(int nid, double gain) {
   }
   gain_.at(nid) = gain;
   gain_present_.at(nid) = true;
+}
+
+template <typename ThresholdType, typename LeafOutputType>
+inline void Tree<ThresholdType, LeafOutputType>::SetImpurity(int nid, double impurity) {
+  if (impurity_.Empty()) {
+    impurity_.Resize(num_nodes, std::numeric_limits<double>::quiet_NaN());
+  }
+  impurity_.at(nid) = impurity;
 }
 
 template <typename ThresholdType, typename LeafOutputType>

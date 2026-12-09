@@ -6,6 +6,8 @@
 #ifndef SRC_MODEL_LOADER_DETAIL_SKLEARN_H_
 #define SRC_MODEL_LOADER_DETAIL_SKLEARN_H_
 
+#include <cmath>
+
 namespace treelite::model_loader::sklearn::detail {
 inline double SplitGain(
     double const* weight, double const* impurity, int node, int left, int right) {
@@ -16,6 +18,11 @@ inline double SplitGain(
   return (weight[node] / weight[0])
          * (impurity[node] - (weight[left] / weight[node]) * impurity[left]
              - (weight[right] / weight[node]) * impurity[right]);
+}
+
+inline bool HasFiniteSplitImpurities(double const* impurity, int node, int left, int right) {
+  return std::isfinite(impurity[node]) && std::isfinite(impurity[left])
+         && std::isfinite(impurity[right]);
 }
 }  // namespace treelite::model_loader::sklearn::detail
 

@@ -1,5 +1,5 @@
 /*!
- * Copyright (c) 2024 by Contributors
+ * Copyright (c) 2024-2026 by Contributors
  * \file sklearn_bulk.cc
  * \brief Bulk model loader for scikit-learn models - optimized for large forests
  * \author Treelite Contributors
@@ -10,6 +10,7 @@
  * for large models with many trees and nodes.
  */
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -64,6 +65,7 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
   tree.sum_hess_present_.Clear();
   tree.gain_.Clear();
   tree.gain_present_.Clear();
+  tree.impurity_.Clear();
 
   // Pre-allocate with exact sizes - avoid dynamic resizing
   tree.node_type_.Reserve(n_nodes);
@@ -87,6 +89,7 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
   tree.sum_hess_present_.Reserve(n_nodes);
   tree.gain_.Reserve(n_nodes);
   tree.gain_present_.Reserve(n_nodes);
+  tree.impurity_.Reserve(n_nodes);
 
   // Calculate leaf vector size for classifiers
   int const leaf_vector_size = n_targets * max_num_class;
@@ -194,9 +197,12 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
     tree.data_count_present_.PushBack(true);
     tree.sum_hess_.PushBack(weighted_n_node_samples[node_id]);
     tree.sum_hess_present_.PushBack(true);
+    tree.impurity_.PushBack(impurity[node_id]);
 
     // Calculate and set gain for internal nodes
-    if (!is_leaf) {
+    if (!is_leaf
+        && model_loader::sklearn::detail::HasFiniteSplitImpurities(
+            impurity, node_id, left_child, right_child)) {
       tree.gain_.PushBack(model_loader::sklearn::detail::SplitGain(
           weighted_n_node_samples, impurity, node_id, left_child, right_child));
       tree.gain_present_.PushBack(true);

@@ -99,7 +99,12 @@ def _export_tree(
     nodes["right_child"] = tree_accessor.get_field("cright")
     nodes["feature"] = tree_accessor.get_field("split_index")
     nodes["threshold"] = tree_accessor.get_field("threshold")
-    nodes["impurity"] = np.nan
+    impurity = tree_accessor.get_field("impurity").astype(np.float64)
+    if impurity.size == 0:
+        nodes["impurity"] = np.full((n_nodes,), fill_value=np.nan, dtype=np.float64)
+    else:
+        nodes["impurity"] = impurity
+
     data_count = tree_accessor.get_field("data_count").astype(np.intp)
     data_count_mask = tree_accessor.get_field("data_count_present").astype(np.bool_)
     if data_count.size == 0:

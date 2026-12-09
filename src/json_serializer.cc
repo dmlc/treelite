@@ -1,11 +1,12 @@
 /*!
- * Copyright (c) 2020-2023 by Contributors
+ * Copyright (c) 2020-2026 by Contributors
  * \file json_serializer.cc
  * \brief JSON serializer for Tree objects. This is useful for inspecting the content of
  *        Tree objects. Note: we do not provide a deserializer from JSON.
  * \author Hyunsu Cho
  */
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
@@ -137,8 +138,19 @@ void WriteNode(
     writer.Double(tree.SumHess(node_id));
   }
   if (tree.HasGain(node_id)) {
-    writer.Key("gain");
-    writer.Double(tree.Gain(node_id));
+    auto gain = tree.Gain(node_id);
+    if (std::isfinite(gain)) {
+      writer.Key("gain");
+      writer.Double(gain);
+    }
+  }
+
+  if (tree.HasImpurity()) {
+    auto impurity = tree.Impurity(node_id);
+    if (std::isfinite(impurity)) {
+      writer.Key("impurity");
+      writer.Double(impurity);
+    }
   }
 
   writer.EndObject();

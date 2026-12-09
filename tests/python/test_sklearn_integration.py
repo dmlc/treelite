@@ -74,6 +74,15 @@ def test_skl_weighted_split_gain(estimator):
     np.testing.assert_allclose(accessor.get_field("gain")[split], expected)
 
 
+def _assert_skl_impurity(estimator, model):
+    estimators = np.asarray(estimator.estimators_).ravel()
+    assert model.num_tree == estimators.size
+    for tree_id, sub_estimator in enumerate(estimators):
+        tree = sub_estimator.tree_
+        accessor = model.get_tree_accessor(tree_id)
+        np.testing.assert_array_equal(accessor.get_field("impurity"), tree.impurity)
+
+
 @given(
     clazz=sampled_from(
         [
@@ -111,6 +120,9 @@ def test_skl_regressor(clazz, n_estimators, callback):
     clf.fit(X, y)
 
     tl_model = treelite.sklearn.import_model(clf)
+    if clazz != HistGradientBoostingRegressor:
+        _assert_skl_impurity(clf, tl_model)
+
     out_pred = treelite.gtil.predict(tl_model, X)
     if n_targets > 1:
         expected_pred = clf.predict(X)[:, :, np.newaxis]
@@ -171,6 +183,8 @@ def test_skl_classifier(clazz, dataset, n_estimators, callback):
     clf.fit(X, y)
 
     tl_model = treelite.sklearn.import_model(clf)
+    if clazz != HistGradientBoostingClassifier:
+        _assert_skl_impurity(clf, tl_model)
 
     if clazz == GradientBoostingClassifier and kwargs["init"] == "zero":
         base_scores = tl_model.get_header_accessor().get_field("base_scores")
@@ -423,6 +437,27 @@ def test_skl_tree_depth(max_depth):
     np.testing.assert_array_equal(
         [tree.get_depth() for tree in exported.estimators_], expected_depths
     )
+
+
+def test_skl_impurity():
+    """Preserve node impurity through import and export."""
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(100, 3))
+    y = rng.normal(size=100)
+    original = RandomForestRegressor(
+        n_estimators=3, max_depth=None, random_state=0
+    ).fit(X, y)
+
+    model = treelite.sklearn.import_model(original)
+    _assert_skl_impurity(original, model)
+
+    exported = treelite.sklearn.export_model(model)
+    for original_tree, exported_tree in zip(
+        original.estimators_, exported.estimators_, strict=True
+    ):
+        np.testing.assert_array_equal(
+            exported_tree.tree_.impurity, original_tree.tree_.impurity
+        )
 
 
 @given(

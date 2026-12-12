@@ -163,3 +163,18 @@ def test_predict_special_with_multiclass_classifier_grove_per_class(
         )
         pred = xgb_model.predict(xgb.DMatrix(X_sample), output_margin=True)
         np.testing.assert_almost_equal(sum_by_class, pred, decimal=3)
+
+
+@pytest.mark.parametrize(
+    "predict",
+    [treelite.gtil.predict, treelite.gtil.predict_leaf, treelite.gtil.predict_per_tree],
+)
+def test_reject_extra_dense_columns(predict):
+    """GTIL uses the model's feature count as the row stride."""
+    X = np.array([[-1.0], [-1.0], [1.0], [1.0]], dtype=np.float32)
+    dtrain = xgb.DMatrix(X, label=[0.0, 0.0, 1.0, 1.0])
+    booster = xgb.train({"max_depth": 1}, dtrain, num_boost_round=1)
+    model = treelite.frontend.from_xgboost(booster)
+
+    with pytest.raises(ValueError, match="2 columns, expected at most 1"):
+        predict(model, np.column_stack((X, -X)))

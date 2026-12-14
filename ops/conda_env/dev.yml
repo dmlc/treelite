@@ -16,7 +16,6 @@ dependencies:
 - lcov<2.0
 - cmake
 - llvm-openmp
-- cython
 - lightgbm
 - cpplint=1.6.0
 - pylint

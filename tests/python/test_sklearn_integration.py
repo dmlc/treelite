@@ -28,6 +28,7 @@ try:
         RandomForestClassifier,
         RandomForestRegressor,
     )
+    from sklearn.tree import export_graphviz
     from sklearn.utils import shuffle
 except ImportError:
     pytest.skip("scikit-learn not installed; skipping", allow_module_level=True)
@@ -437,6 +438,22 @@ def test_skl_tree_depth(max_depth):
     np.testing.assert_array_equal(
         [tree.get_depth() for tree in exported.estimators_], expected_depths
     )
+
+
+@pytest.mark.parametrize("clazz", [RandomForestRegressor, RandomForestClassifier])
+def test_skl_export_tree_feature_count(clazz):
+    """The individual trees must support Graphviz export with feature names."""
+    X = np.array([[0, 0], [1, 0], [2, 0], [3, 0]])
+    original = clazz(n_estimators=2, bootstrap=False, random_state=0).fit(
+        X, [0, 0, 1, 1]
+    )
+    model = treelite.sklearn.import_model(original)
+    exported = treelite.sklearn.export_model(model)
+
+    for tree in exported.estimators_:
+        dot = export_graphviz(tree, out_file=None, feature_names=["signal", "constant"])
+        assert "signal" in dot
+        assert tree.n_features_in_ == X.shape[1]
 
 
 def test_skl_impurity():

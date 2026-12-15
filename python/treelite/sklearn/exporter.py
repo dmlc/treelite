@@ -160,6 +160,7 @@ def _export_tree(
     subestimator_state = {
         "tree_": tree,
         "n_outputs_": n_targets,
+        "n_features_in_": n_features,
         "is_categorical_": None,
         "_sklearn_version": sklearn_version,
     }

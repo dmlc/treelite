@@ -214,10 +214,9 @@ class Deserializer {
     mixin_->DeserializeScalar(&major_ver);
     mixin_->DeserializeScalar(&minor_ver);
     mixin_->DeserializeScalar(&patch_ver);
-    if (major_ver != TREELITE_VER_MAJOR) {
+    if (major_ver == 3) {
       TREELITE_CHECK(major_ver == 3 && minor_ver == 9)
-          << "Cannot load model from a different major Treelite version or "
-          << "a version before 3.9.0." << std::endl
+          << "Cannot load model from a version before 3.9.0." << std::endl
           << "Currently running Treelite version " << TREELITE_VER_MAJOR << "."
           << TREELITE_VER_MINOR << "." << TREELITE_VER_PATCH << std::endl
           << "The model checkpoint was generated from Treelite version " << major_ver << "."

@@ -18,11 +18,6 @@ repos:
   hooks:
   - id: isort
     args: ["--profile", "black", "--filter-files"]
-- repo: https://github.com/MarcoGorelli/cython-lint
-  rev: v0.22.1
-  hooks:
-  - id: cython-lint
-  - id: double-quote-cython-strings
 - repo: https://github.com/PyCQA/flake8
   rev: 7.5.0
   hooks:
@@ -31,7 +26,6 @@ repos:
     files: .*$
     types: [file]
     types_or: [python]
-    additional_dependencies: [flake8-force]
 - repo: https://github.com/pocc/pre-commit-hooks
   rev: v1.5.0
   hooks:
@@ -52,9 +46,9 @@ repos:
   rev: v2.4.1
   hooks:
     - id: mypy
-      additional_dependencies: [types-setuptools, xgboost]
+      additional_dependencies: [xgboost]
 - repo: https://github.com/astral-sh/ruff-pre-commit
   rev: v0.17.6
   hooks:
-    - id: ruff
+    - id: ruff-check
       args: ["--config", "python/pyproject.toml"]

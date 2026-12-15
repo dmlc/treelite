@@ -163,18 +163,24 @@ def _predict_impl(
     is_dense = isinstance(data, np.ndarray)
 
     if is_dense:
+        # The native dense predictor uses num_feature as its row stride.
+        num_feature = model.num_feature
+        if data.shape[1] > num_feature:
+            raise ValueError(
+                f'Argument "data" has {data.shape[1]} columns, expected at most {num_feature}'
+            )
         data = np.asarray(
             data, dtype=typestr_to_numpy_type(model.input_type), order="C"
         )
-        if data.shape[1] < model.num_feature:
+        if data.shape[1] < num_feature:
             # Pad missing features with NAs
             data = np.pad(
                 data,
-                ((0, 0), (0, model.num_feature - data.shape[1])),
+                ((0, 0), (0, num_feature - data.shape[1])),
                 "constant",
                 constant_values="nan",
             )
-            assert data.shape[1] == model.num_feature
+            assert data.shape[1] == num_feature
     else:
         assert isinstance(data, csr_matrix)
         elems = np.asarray(

@@ -185,6 +185,10 @@ def import_model(sklearn_model) -> Model:
     if isinstance(sklearn_model, IsolationForest):
         ratio_c = expected_depth(sklearn_model.max_samples_)
 
+    # Count the fitted estimators. The n_estimators parameter can differ from it, for example
+    # when GradientBoosting* stops early (n_iter_no_change).
+    n_estimators = len(sklearn_model.estimators_)
+
     node_count = []
     children_left = ArrayOfArrays(dtype=np.int64)
     children_right = ArrayOfArrays(dtype=np.int64)
@@ -250,7 +254,7 @@ def import_model(sklearn_model) -> Model:
     if isinstance(sklearn_model, (RandomForestR, ExtraTreesR)):
         _check_call(
             _LIB.TreeliteLoadSKLearnRandomForestRegressorEx(
-                ctypes.c_int(sklearn_model.n_estimators),
+                ctypes.c_int(n_estimators),
                 ctypes.c_int(sklearn_model.n_features_in_),
                 ctypes.c_int(sklearn_model.n_outputs_),
                 c_array(ctypes.c_int64, node_count),
@@ -269,7 +273,7 @@ def import_model(sklearn_model) -> Model:
     elif isinstance(sklearn_model, IsolationForest):
         _check_call(
             _LIB.TreeliteLoadSKLearnIsolationForestEx(
-                ctypes.c_int(sklearn_model.n_estimators),
+                ctypes.c_int(n_estimators),
                 ctypes.c_int(sklearn_model.n_features_in_),
                 c_array(ctypes.c_int64, node_count),
                 children_left.as_c_array(),
@@ -290,7 +294,7 @@ def import_model(sklearn_model) -> Model:
         n_classes = np.array(sklearn_model.n_classes_, dtype=np.int32)
         _check_call(
             _LIB.TreeliteLoadSKLearnRandomForestClassifierEx(
-                ctypes.c_int(sklearn_model.n_estimators),
+                ctypes.c_int(n_estimators),
                 ctypes.c_int(sklearn_model.n_features_in_),
                 ctypes.c_int(sklearn_model.n_outputs_),
                 n_classes.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
@@ -317,7 +321,7 @@ def import_model(sklearn_model) -> Model:
             raise NotImplementedError("Custom init estimator not supported")
         _check_call(
             _LIB.TreeliteLoadSKLearnGradientBoostingRegressor(
-                ctypes.c_int(sklearn_model.n_estimators),
+                ctypes.c_int(n_estimators),
                 ctypes.c_int(sklearn_model.n_features_in_),
                 c_array(ctypes.c_int64, node_count),
                 children_left.as_c_array(),
@@ -349,7 +353,7 @@ def import_model(sklearn_model) -> Model:
             raise NotImplementedError("Custom init estimator not supported")
         _check_call(
             _LIB.TreeliteLoadSKLearnGradientBoostingClassifierEx(
-                ctypes.c_int(sklearn_model.n_estimators),
+                ctypes.c_int(n_estimators),
                 ctypes.c_int(sklearn_model.n_features_in_),
                 ctypes.c_int(sklearn_model.n_classes_),
                 c_array(ctypes.c_int64, node_count),

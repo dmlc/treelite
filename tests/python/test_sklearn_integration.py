@@ -216,6 +216,50 @@ def test_exponential_gradient_boosting_classifier(init):
     np.testing.assert_allclose(probability, clf.predict_proba(X)[:, 1], atol=1e-6)
 
 
+@pytest.mark.parametrize("n_classes", [None, 2, 3])
+def test_gradient_boosting_early_stopping(n_classes):
+    """Early stopping leaves fewer trees than the n_estimators parameter"""
+    X, y = make_classification(
+        n_samples=200, n_informative=4, n_classes=n_classes or 2, random_state=0
+    )
+    clazz = GradientBoostingClassifier if n_classes else GradientBoostingRegressor
+    clf = clazz(n_estimators=300, n_iter_no_change=2, random_state=0).fit(X, y)
+    assert len(clf.estimators_) < clf.n_estimators
+
+    tl_model = treelite.sklearn.import_model(clf)
+    assert tl_model.num_tree == clf.estimators_.size
+    if n_classes is None:
+        expected = clf.predict(X)
+    elif n_classes == 2:
+        expected = clf.predict_proba(X)[:, 1]
+    else:
+        expected = clf.predict_proba(X)
+    out = treelite.gtil.predict(tl_model, X)
+    np.testing.assert_allclose(out.reshape(expected.shape), expected, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "clazz",
+    [
+        RandomForestRegressor,
+        RandomForestClassifier,
+        GradientBoostingRegressor,
+        IsolationForest,
+    ],
+)
+@pytest.mark.parametrize("new_n_estimators", [3, 30])
+def test_n_estimators_changed_after_fit(clazz, new_n_estimators):
+    """The fitted trees count, not the n_estimators parameter"""
+    X, y = make_classification(n_samples=200, random_state=0)
+    clf = clazz(n_estimators=10, random_state=0).fit(X, y)
+    expected = treelite.gtil.predict(treelite.sklearn.import_model(clf), X)
+
+    clf.set_params(n_estimators=new_n_estimators)
+    tl_model = treelite.sklearn.import_model(clf)
+    assert tl_model.num_tree == 10
+    np.testing.assert_array_equal(treelite.gtil.predict(tl_model, X), expected)
+
+
 @given(
     n_classes=integers(min_value=3, max_value=5),
     n_estimators=integers(min_value=3, max_value=10),

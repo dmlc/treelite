@@ -153,7 +153,7 @@ class Tree {
       ModelPreset<X, Y>&, std::uint64_t, std::string const&, PyBufferFrame);
 
   // Friend function for bulk tree construction from sklearn arrays
-  template <typename X, typename Y>
+  template <typename X, typename Y, bool IsGradientBoosting>
   friend void BulkConstructTree(Tree<X, Y>& tree, int n_nodes, std::int64_t const* children_left,
       std::int64_t const* children_right, std::int64_t const* feature, double const* threshold,
       double const* value, std::uint8_t const* missing_go_to_left,

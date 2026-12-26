@@ -4,16 +4,13 @@
  * \brief Model loader for scikit-learn models
  * \author Hyunsu Cho
  */
-#include "detail/sklearn.h"
-
-#include <cmath>
 #include <cstdint>
-#include <experimental/mdspan>
 #include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <treelite/enum/operator.h>
 #include <treelite/enum/task_type.h>
@@ -26,82 +23,6 @@
 namespace treelite::model_loader::sklearn {
 
 namespace detail {
-
-class GradientBoostingRegressorMixIn {
- public:
-  explicit GradientBoostingRegressorMixIn(double base_score) : base_score_{base_score} {}
-
-  void HandleMetadata(model_builder::ModelBuilder& builder, int n_trees, int n_features,
-      [[maybe_unused]] int n_targets, [[maybe_unused]] std::int32_t const* n_classes) {
-    model_builder::Metadata metadata{n_features, TaskType::kRegressor, false, 1, {1}, {1, 1}};
-    model_builder::TreeAnnotation tree_annotation{
-        n_trees, std::vector<std::int32_t>(n_trees, 0), std::vector<std::int32_t>(n_trees, 0)};
-    model_builder::PostProcessorFunc postprocessor{"identity"};
-    std::vector<double> base_scores{base_score_};
-    builder.InitializeMetadata(metadata, tree_annotation, postprocessor, base_scores, std::nullopt);
-  }
-
-  void HandleLeafNode(model_builder::ModelBuilder& builder, int tree_id, int node_id,
-      double const** value, [[maybe_unused]] std::int32_t const* n_classes) const {
-    builder.LeafScalar(value[tree_id][node_id]);
-  }
-
- private:
-  double base_score_;
-};
-
-class GradientBoostingBinaryClassifierMixIn {
- public:
-  explicit GradientBoostingBinaryClassifierMixIn(double base_score) : base_score_(base_score) {}
-
-  void HandleMetadata(model_builder::ModelBuilder& builder, int n_trees, int n_features,
-      [[maybe_unused]] int n_targets, std::int32_t const* n_classes) {
-    model_builder::Metadata metadata{n_features, TaskType::kBinaryClf, false, 1, {1}, {1, 1}};
-    std::vector<std::int32_t> target_id(n_trees, 0);
-    std::vector<std::int32_t> class_id(n_trees, 0);
-    model_builder::TreeAnnotation tree_annotation{n_trees, target_id, class_id};
-    model_builder::PostProcessorFunc postprocessor{"sigmoid"};
-    builder.InitializeMetadata(
-        metadata, tree_annotation, postprocessor, {base_score_}, std::nullopt);
-  }
-
-  void HandleLeafNode(model_builder::ModelBuilder& builder, int tree_id, int node_id,
-      double const** value, [[maybe_unused]] std::int32_t const* n_classes) const {
-    builder.LeafScalar(value[tree_id][node_id]);
-  }
-
- private:
-  double base_score_;
-};
-
-class GradientBoostingMulticlassClassifierMixIn {
- public:
-  explicit GradientBoostingMulticlassClassifierMixIn(std::vector<double> const& base_scores)
-      : base_scores_(base_scores) {}
-
-  void HandleMetadata(model_builder::ModelBuilder& builder, int n_trees, int n_features,
-      [[maybe_unused]] int n_targets, std::int32_t const* n_classes) {
-    model_builder::Metadata metadata{
-        n_features, TaskType::kMultiClf, false, 1, {n_classes[0]}, {1, 1}};
-    std::vector<std::int32_t> target_id(n_trees, 0);
-    std::vector<std::int32_t> class_id(n_trees);
-    for (int tree_id = 0; tree_id < n_trees; ++tree_id) {
-      class_id[tree_id] = tree_id % n_classes[0];
-    }
-    model_builder::TreeAnnotation tree_annotation{n_trees, target_id, class_id};
-    model_builder::PostProcessorFunc postprocessor{"softmax"};
-    builder.InitializeMetadata(
-        metadata, tree_annotation, postprocessor, base_scores_, std::nullopt);
-  }
-
-  void HandleLeafNode(model_builder::ModelBuilder& builder, int tree_id, int node_id,
-      double const** value, [[maybe_unused]] std::int32_t const* n_classes) const {
-    builder.LeafScalar(value[tree_id][node_id]);
-  }
-
- private:
-  std::vector<double> base_scores_;
-};
 
 class HistGradientBoostingRegressorMixIn {
  public:
@@ -174,61 +95,6 @@ class HistGradientBoostingMulticlassClassifierMixIn {
  private:
   std::vector<double> base_scores_;
 };
-
-template <typename MixIn>
-std::unique_ptr<Model> LoadSKLearnModel(MixIn& mixin, int n_trees, int n_features, int n_targets,
-    std::int32_t const* n_classes, std::int64_t const* node_count,
-    std::int64_t const** children_left, std::int64_t const** children_right,
-    std::int64_t const** feature, double const** threshold, double const** value,
-    std::int64_t const** n_node_samples, double const** weighted_n_node_samples,
-    double const** impurity) {
-  TREELITE_CHECK_GT(n_trees, 0) << "n_trees must be at least 1";
-  TREELITE_CHECK_GT(n_features, 0) << "n_features must be at least 1";
-
-  std::unique_ptr<model_builder::ModelBuilder> builder
-      = model_builder::GetModelBuilder(TypeInfo::kFloat64, TypeInfo::kFloat64);
-  mixin.HandleMetadata(*builder, n_trees, n_features, n_targets, n_classes);
-
-  for (int tree_id = 0; tree_id < n_trees; ++tree_id) {
-    TREELITE_CHECK_LE(
-        node_count[tree_id], static_cast<std::int64_t>(std::numeric_limits<int>::max()))
-        << "Too many nodes in the tree";
-    int const n_nodes = static_cast<int>(node_count[tree_id]);
-
-    builder->StartTree();
-    for (int node_id = 0; node_id < n_nodes; ++node_id) {
-      int const left_child_id = static_cast<int>(children_left[tree_id][node_id]);
-      int const right_child_id = static_cast<int>(children_right[tree_id][node_id]);
-      std::int64_t sample_cnt = n_node_samples[tree_id][node_id];
-      double const weighted_sample_cnt = weighted_n_node_samples[tree_id][node_id];
-
-      builder->StartNode(node_id);
-      if (left_child_id == -1) {  // leaf node
-        mixin.HandleLeafNode(*builder, tree_id, node_id, value, n_classes);
-      } else {
-        std::int64_t const split_index = feature[tree_id][node_id];
-        double const split_cond = threshold[tree_id][node_id];
-
-        TREELITE_CHECK_LE(split_index, std::numeric_limits<std::int32_t>::max())
-            << "split_index too large";
-        builder->NumericalTest(static_cast<std::int32_t>(split_index), split_cond, true,
-            Operator::kLE, left_child_id, right_child_id);
-        if (HasFiniteSplitImpurities(impurity[tree_id], node_id, left_child_id, right_child_id)) {
-          builder->Gain(SplitGain(weighted_n_node_samples[tree_id], impurity[tree_id], node_id,
-              left_child_id, right_child_id));
-        }
-      }
-      if (std::isfinite(impurity[tree_id][node_id])) {
-        builder->Impurity(impurity[tree_id][node_id]);
-      }
-      builder->DataCount(sample_cnt);
-      builder->SumHess(weighted_sample_cnt);
-      builder->EndNode();
-    }
-    builder->EndTree();
-  }
-  return builder->CommitModel();
-}
 
 #pragma pack(1)
 template <typename FeatureIdT>
@@ -342,38 +208,6 @@ std::unique_ptr<treelite::Model> LoadHistGradientBoosting(MixIn& mixin, int n_tr
 }
 
 }  // namespace detail
-
-std::unique_ptr<treelite::Model> LoadGradientBoostingRegressor(int n_iter, int n_features,
-    std::int64_t const* node_count, std::int64_t const** children_left,
-    std::int64_t const** children_right, std::int64_t const** feature, double const** threshold,
-    double const** value, std::int64_t const** n_node_samples,
-    double const** weighted_n_node_samples, double const** impurity, double const* base_scores) {
-  detail::GradientBoostingRegressorMixIn mixin{base_scores[0]};
-  return detail::LoadSKLearnModel(mixin, n_iter, n_features, 1, nullptr, node_count, children_left,
-      children_right, feature, threshold, value, n_node_samples, weighted_n_node_samples, impurity);
-}
-
-std::unique_ptr<treelite::Model> LoadGradientBoostingClassifier(int n_iter, int n_features,
-    int n_classes, std::int64_t const* node_count, std::int64_t const** children_left,
-    std::int64_t const** children_right, std::int64_t const** feature, double const** threshold,
-    double const** value, std::int64_t const** n_node_samples,
-    double const** weighted_n_node_samples, double const** impurity, double const* base_scores) {
-  TREELITE_CHECK_GE(n_classes, 2) << "Number of classes must be at least 2";
-  if (n_classes > 2) {
-    std::vector<double> base_scores_(base_scores, base_scores + n_classes);
-    detail::GradientBoostingMulticlassClassifierMixIn mixin{base_scores_};
-    std::vector<std::int32_t> n_classes_{static_cast<std::int32_t>(n_classes)};
-    return detail::LoadSKLearnModel(mixin, n_iter * n_classes, n_features, 1, n_classes_.data(),
-        node_count, children_left, children_right, feature, threshold, value, n_node_samples,
-        weighted_n_node_samples, impurity);
-  } else {
-    detail::GradientBoostingBinaryClassifierMixIn mixin{base_scores[0]};
-    std::vector<std::int32_t> n_classes_{static_cast<std::int32_t>(n_classes)};
-    return detail::LoadSKLearnModel(mixin, n_iter, n_features, 1, n_classes_.data(), node_count,
-        children_left, children_right, feature, threshold, value, n_node_samples,
-        weighted_n_node_samples, impurity);
-  }
-}
 
 std::unique_ptr<treelite::Model> LoadHistGradientBoostingRegressor(int n_iter, int n_features,
     std::int64_t const* node_count, void const** nodes, int expected_sizeof_node_struct,

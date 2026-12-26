@@ -4,7 +4,7 @@
  * \brief Bulk model loader for scikit-learn models - optimized for large forests
  * \author Treelite Contributors
  *
- * This file provides an optimized implementation for loading sklearn RandomForest
+ * This file provides an optimized implementation for loading sklearn tree
  * models that bypasses the node-by-node ModelBuilder API and directly constructs
  * Tree objects with bulk array operations. This significantly reduces overhead
  * for large models with many trees and nodes.
@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -35,8 +36,9 @@ namespace treelite {
  *
  * \tparam ThresholdType Type of thresholds (float or double)
  * \tparam LeafOutputType Type of leaf outputs (float or double)
+ * \tparam IsGradientBoosting Preserve the node defaults and optional statistics of ModelBuilder
  */
-template <typename ThresholdType, typename LeafOutputType>
+template <typename ThresholdType, typename LeafOutputType, bool IsGradientBoosting = false>
 void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
     std::int64_t const* children_left, std::int64_t const* children_right,
     std::int64_t const* feature, double const* threshold, double const* value,
@@ -138,7 +140,10 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
       tree.cmp_.PushBack(Operator::kLE);
     }
 
-    if (missing_go_to_left) {
+    if constexpr (IsGradientBoosting) {
+      // The classic gradient boosting importer routes missing values left on splits.
+      tree.default_left_.PushBack(!is_leaf);
+    } else if (missing_go_to_left) {
       tree.default_left_.PushBack(static_cast<bool>(missing_go_to_left[node_id]));
     } else {
       tree.default_left_.PushBack(true);
@@ -197,18 +202,24 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
     tree.data_count_present_.PushBack(true);
     tree.sum_hess_.PushBack(weighted_n_node_samples[node_id]);
     tree.sum_hess_present_.PushBack(true);
-    tree.impurity_.PushBack(impurity[node_id]);
-
-    // Calculate and set gain for internal nodes
-    if (!is_leaf
-        && model_loader::sklearn::detail::HasFiniteSplitImpurities(
-            impurity, node_id, left_child, right_child)) {
-      tree.gain_.PushBack(model_loader::sklearn::detail::SplitGain(
-          weighted_n_node_samples, impurity, node_id, left_child, right_child));
-      tree.gain_present_.PushBack(true);
+    bool const has_gain = !is_leaf
+                          && model_loader::sklearn::detail::HasFiniteSplitImpurities(
+                              impurity, node_id, left_child, right_child);
+    double const gain = has_gain ? model_loader::sklearn::detail::SplitGain(weighted_n_node_samples,
+                                       impurity, node_id, left_child, right_child)
+                                 : 0.0;
+    if constexpr (IsGradientBoosting) {
+      // Like ModelBuilder, leave optional arrays empty when no value is available.
+      if (std::isfinite(impurity[node_id])) {
+        tree.SetImpurity(node_id, impurity[node_id]);
+      }
+      if (has_gain) {
+        tree.SetGain(node_id, gain);
+      }
     } else {
-      tree.gain_.PushBack(0.0);
-      tree.gain_present_.PushBack(false);
+      tree.impurity_.PushBack(impurity[node_id]);
+      tree.gain_.PushBack(gain);
+      tree.gain_present_.PushBack(has_gain);
     }
   }
 }
@@ -225,6 +236,100 @@ template void BulkConstructTree<float, float>(Tree<float, float>&, int, std::int
 }  // namespace treelite
 
 namespace treelite::model_loader::sklearn {
+
+namespace detail {
+
+// Each boosting stage adds one scalar tree for regression and binary classification,
+// or one scalar tree per class for multiclass classification.
+std::unique_ptr<Model> LoadGradientBoosting(int n_iter, int n_features, int n_classes,
+    std::int64_t const* node_count, std::int64_t const** children_left,
+    std::int64_t const** children_right, std::int64_t const** feature, double const** threshold,
+    double const** value, std::int64_t const** n_node_samples,
+    double const** weighted_n_node_samples, double const** impurity, double const* base_scores) {
+  TREELITE_CHECK_GT(n_iter, 0) << "n_iter must be at least 1";
+  TREELITE_CHECK_GT(n_features, 0) << "n_features must be at least 1";
+  int const trees_per_iter = n_classes > 2 ? n_classes : 1;
+  TREELITE_CHECK_LE(n_iter, std::numeric_limits<int>::max() / trees_per_iter) << "Too many trees";
+  int const n_trees = n_iter * trees_per_iter;
+
+  auto model = Model::Create<double, double>();
+  model->num_feature = n_features;
+  model->average_tree_output = false;
+  model->num_target = 1;
+  model->num_class = std::vector<std::int32_t>{trees_per_iter};
+  model->leaf_vector_shape = std::vector<std::int32_t>{1, 1};
+  model->target_id = std::vector<std::int32_t>(n_trees, 0);
+  model->class_id = std::vector<std::int32_t>(n_trees, 0);
+  model->base_scores = std::vector<double>(base_scores, base_scores + trees_per_iter);
+  model->attributes = "{}";
+  if (n_classes == 1) {
+    model->task_type = TaskType::kRegressor;
+    model->postprocessor = "identity";
+  } else if (n_classes == 2) {
+    model->task_type = TaskType::kBinaryClf;
+    model->postprocessor = "sigmoid";
+  } else {
+    model->task_type = TaskType::kMultiClf;
+    model->postprocessor = "softmax";
+  }
+
+  auto& trees = std::get<ModelPreset<double, double>>(model->variant_).trees;
+  trees.resize(n_trees);
+  std::vector<std::uint8_t> has_parent;
+  for (int t = 0; t < n_trees; ++t) {
+    model->class_id[t] = t % trees_per_iter;
+    TREELITE_CHECK_GT(node_count[t], 0) << "Cannot have an empty tree";
+    TREELITE_CHECK_LE(node_count[t], std::numeric_limits<int>::max())
+        << "Too many nodes in the tree";
+    int const n_nodes = static_cast<int>(node_count[t]);
+
+    // Retain the builder's structural checks before using child IDs to index node statistics.
+    has_parent.assign(n_nodes, 0);
+    for (int i = 0; i < n_nodes; ++i) {
+      if (children_left[t][i] == -1) {
+        continue;
+      }
+      TREELITE_CHECK(feature[t][i] >= 0 && feature[t][i] < n_features) << "Invalid split index";
+      for (auto child : {children_left[t][i], children_right[t][i]}) {
+        TREELITE_CHECK(child > 0 && child < n_nodes && child != i && !has_parent[child])
+            << "Invalid child node " << child;
+        has_parent[child] = 1;
+      }
+    }
+    TREELITE_CHECK(std::find(has_parent.begin() + 1, has_parent.end(), 0) == has_parent.end())
+        << "Orphaned node in tree " << t;
+
+    // Learning rate has already been applied by the importer. Classifier leaves
+    // are raw scores, not class counts to normalize as in a random forest.
+    BulkConstructTree<double, double, true>(trees[t], n_nodes, children_left[t], children_right[t],
+        feature[t], threshold[t], value[t], nullptr, n_node_samples[t], weighted_n_node_samples[t],
+        impurity[t], 1, 1, false);
+  }
+  return model;
+}
+
+}  // namespace detail
+
+std::unique_ptr<treelite::Model> LoadGradientBoostingRegressor(int n_iter, int n_features,
+    std::int64_t const* node_count, std::int64_t const** children_left,
+    std::int64_t const** children_right, std::int64_t const** feature, double const** threshold,
+    double const** value, std::int64_t const** n_node_samples,
+    double const** weighted_n_node_samples, double const** impurity, double const* base_scores) {
+  return detail::LoadGradientBoosting(n_iter, n_features, 1, node_count, children_left,
+      children_right, feature, threshold, value, n_node_samples, weighted_n_node_samples, impurity,
+      base_scores);
+}
+
+std::unique_ptr<treelite::Model> LoadGradientBoostingClassifier(int n_iter, int n_features,
+    int n_classes, std::int64_t const* node_count, std::int64_t const** children_left,
+    std::int64_t const** children_right, std::int64_t const** feature, double const** threshold,
+    double const** value, std::int64_t const** n_node_samples,
+    double const** weighted_n_node_samples, double const** impurity, double const* base_scores) {
+  TREELITE_CHECK_GE(n_classes, 2) << "Number of classes must be at least 2";
+  return detail::LoadGradientBoosting(n_iter, n_features, n_classes, node_count, children_left,
+      children_right, feature, threshold, value, n_node_samples, weighted_n_node_samples, impurity,
+      base_scores);
+}
 
 /**
  * Load a RandomForestClassifier using bulk construction

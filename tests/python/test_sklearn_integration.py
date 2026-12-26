@@ -202,6 +202,74 @@ def test_skl_classifier(clazz, dataset, n_estimators, callback):
     np.testing.assert_almost_equal(out_prob, expected_prob, decimal=5)
 
 
+@pytest.mark.parametrize("n_classes", [1, 2, 3])
+def test_gradient_boosting_scalar_trees(n_classes):
+    """Keep scalar leaves in stage/class order, including the learning rate."""
+    X = np.arange(24, dtype=np.float32).reshape(-1, 1)
+    weights = np.linspace(1.0, 2.0, len(X))
+    if n_classes == 1:
+        estimator = GradientBoostingRegressor
+        y = X[:, 0] + 10
+    else:
+        estimator = GradientBoostingClassifier
+        y = np.arange(len(X)) % n_classes
+    clf = estimator(n_estimators=3, max_depth=2, learning_rate=0.25, random_state=0)
+    clf.fit(X, y, sample_weight=weights)
+    model = treelite.sklearn.import_model(clf)
+
+    trees = clf.estimators_.ravel()
+    header = model.get_header_accessor()
+    width = clf.estimators_.shape[1]
+    np.testing.assert_array_equal(
+        header.get_field("class_id"), np.arange(len(trees)) % width
+    )
+    np.testing.assert_array_equal(header.get_field("leaf_vector_shape"), [1, 1])
+    expected = np.column_stack([tree.predict(X) for tree in trees]) * clf.learning_rate
+    np.testing.assert_allclose(
+        treelite.gtil.predict_per_tree(model, X)[:, :, 0], expected
+    )
+    margin = clf.predict(X) if n_classes == 1 else clf.decision_function(X)
+    np.testing.assert_allclose(
+        treelite.gtil.predict(model, X, pred_margin=True)[:, 0, :],
+        margin.reshape(len(X), width),
+        atol=1e-6,
+    )
+    for i, tree in enumerate(trees):
+        accessor = model.get_tree_accessor(i)
+        np.testing.assert_array_equal(
+            accessor.get_field("data_count"), tree.tree_.n_node_samples
+        )
+        np.testing.assert_array_equal(
+            accessor.get_field("sum_hess"), tree.tree_.weighted_n_node_samples
+        )
+        np.testing.assert_array_equal(
+            accessor.get_field("default_left"), tree.tree_.children_left != -1
+        )
+
+
+def test_gradient_boosting_single_leaf():
+    """A constant tree has no split gain, and missing inputs still yield its leaf."""
+    X = np.ones((4, 1), dtype=np.float32)
+    clf = GradientBoostingRegressor(n_estimators=1, init="zero", random_state=0)
+    clf.fit(X, [1, 2, 3, 4])
+    model = treelite.sklearn.import_model(clf)
+    accessor = model.get_tree_accessor(0)
+    assert accessor.get_field("gain").size == 0
+    assert accessor.get_field("gain_present").size == 0
+    np.testing.assert_allclose(
+        treelite.gtil.predict(model, np.full_like(X, np.nan)).ravel(), clf.predict(X)
+    )
+
+
+@pytest.mark.parametrize("feature", [-1, 1])
+def test_gradient_boosting_rejects_invalid_split_feature(feature):
+    X = np.arange(4).reshape(-1, 1)
+    clf = GradientBoostingRegressor(n_estimators=1, random_state=0).fit(X, [0, 0, 1, 1])
+    clf.estimators_[0, 0].tree_.feature[0] = feature
+    with pytest.raises(treelite.TreeliteError):
+        treelite.sklearn.import_model(clf)
+
+
 @pytest.mark.parametrize("init", [None, "zero"])
 def test_exponential_gradient_boosting_classifier(init):
     """Binary exponential loss uses twice the raw score in the logistic link."""

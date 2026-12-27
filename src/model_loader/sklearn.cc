@@ -258,6 +258,7 @@ template <typename MixIn, typename FeatureIdT>
 std::unique_ptr<treelite::Model> LoadHistGradientBoostingImpl(MixIn& mixin, int n_trees,
     int n_features, std::int32_t n_classes, std::int64_t const* node_count,
     HistGradientBoostingNode<FeatureIdT> const** nodes, std::uint32_t const** raw_left_cat_bitsets,
+    std::uint32_t const* known_cat_bitsets, std::uint32_t const* known_cat_bitsets_offset_map,
     std::int32_t const* features_map, std::int64_t const** categories_map) {
   TREELITE_CHECK_GT(n_trees, 0) << "n_trees must be at least 1";
   TREELITE_CHECK_GT(n_features, 0) << "n_features must be at least 1";
@@ -299,14 +300,19 @@ std::unique_ptr<treelite::Model> LoadHistGradientBoostingImpl(MixIn& mixin, int 
         bool const default_left = node.missing_go_to_left == 1;
 
         if (node.is_categorical == 1) {
-          std::vector<std::uint32_t> left_categories;
+          // scikit-learn treats categories not seen in training as missing values. GTIL sends every
+          // category outside the list to the other child, so list the categories of the child
+          // that does not receive missing values.
+          std::vector<std::uint32_t> categories;
+          auto const known_cat_row = known_cat_bitsets_offset_map[node.feature_idx];
           for (std::uint32_t i = 0; i < 256; ++i) {
-            if (check(left_cat_bitmap, i, node.bitset_idx)) {
-              left_categories.push_back(cat_transform(node.feature_idx, i));
+            bool const go_left = check(left_cat_bitmap, i, node.bitset_idx);
+            if (default_left ? (!go_left && check(known_cat_bitsets, i, known_cat_row)) : go_left) {
+              categories.push_back(cat_transform(node.feature_idx, i));
             }
           }
           builder->CategoricalTest(
-              split_index, default_left, left_categories, false, left_child_id, right_child_id);
+              split_index, default_left, categories, default_left, left_child_id, right_child_id);
         } else {
           double const split_cond = node.num_threshold;
           builder->NumericalTest(split_index, split_cond, default_left, treelite::Operator::kLE,
@@ -326,15 +332,18 @@ template <typename MixIn>
 std::unique_ptr<treelite::Model> LoadHistGradientBoosting(MixIn& mixin, int n_trees, int n_features,
     std::int32_t n_classes, std::int64_t const* node_count, void const** nodes,
     int expected_sizeof_node_struct, std::uint32_t const** raw_left_cat_bitsets,
+    std::uint32_t const* known_cat_bitsets, std::uint32_t const* known_cat_bitsets_offset_map,
     std::int32_t const* features_map, std::int64_t const** categories_map) {
   if (expected_sizeof_node_struct == sizeof(HistGradientBoostingNode<std::int32_t>)) {
     return LoadHistGradientBoostingImpl(mixin, n_trees, n_features, n_classes, node_count,
         reinterpret_cast<HistGradientBoostingNode<std::int32_t> const**>(nodes),
-        raw_left_cat_bitsets, features_map, categories_map);
+        raw_left_cat_bitsets, known_cat_bitsets, known_cat_bitsets_offset_map, features_map,
+        categories_map);
   } else if (expected_sizeof_node_struct == sizeof(HistGradientBoostingNode<std::int64_t>)) {
     return LoadHistGradientBoostingImpl(mixin, n_trees, n_features, n_classes, node_count,
         reinterpret_cast<HistGradientBoostingNode<std::int64_t> const**>(nodes),
-        raw_left_cat_bitsets, features_map, categories_map);
+        raw_left_cat_bitsets, known_cat_bitsets, known_cat_bitsets_offset_map, features_map,
+        categories_map);
   } else {
     TREELITE_LOG(FATAL) << "Unexpected size for Node struct: " << expected_sizeof_node_struct;
     return {};
@@ -383,7 +392,8 @@ std::unique_ptr<treelite::Model> LoadHistGradientBoostingRegressor(int n_iter, i
     double const* base_scores, std::string const& loss_function) {
   detail::HistGradientBoostingRegressorMixIn mixin{base_scores[0], loss_function};
   return detail::LoadHistGradientBoosting(mixin, n_iter, n_features, 1, node_count, nodes,
-      expected_sizeof_node_struct, raw_left_cat_bitsets, features_map, categories_map);
+      expected_sizeof_node_struct, raw_left_cat_bitsets, known_cat_bitsets,
+      known_cat_bitsets_offset_map, features_map, categories_map);
 }
 
 std::unique_ptr<treelite::Model> LoadHistGradientBoostingClassifier(int n_iter, int n_features,
@@ -397,12 +407,13 @@ std::unique_ptr<treelite::Model> LoadHistGradientBoostingClassifier(int n_iter, 
     std::vector<double> base_scores_(base_scores, base_scores + n_classes);
     detail::HistGradientBoostingMulticlassClassifierMixIn mixin{base_scores_};
     return detail::LoadHistGradientBoosting(mixin, n_iter * n_classes, n_features, n_classes,
-        node_count, nodes, expected_sizeof_node_struct, raw_left_cat_bitsets, features_map,
-        categories_map);
+        node_count, nodes, expected_sizeof_node_struct, raw_left_cat_bitsets, known_cat_bitsets,
+        known_cat_bitsets_offset_map, features_map, categories_map);
   } else {
     detail::HistGradientBoostingBinaryClassifierMixIn mixin{base_scores[0]};
     return detail::LoadHistGradientBoosting(mixin, n_iter, n_features, n_classes, node_count, nodes,
-        expected_sizeof_node_struct, raw_left_cat_bitsets, features_map, categories_map);
+        expected_sizeof_node_struct, raw_left_cat_bitsets, known_cat_bitsets,
+        known_cat_bitsets_offset_map, features_map, categories_map);
   }
 }
 

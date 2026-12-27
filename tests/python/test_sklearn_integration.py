@@ -397,6 +397,29 @@ def test_skl_hist_gradient_boosting_with_categorical(
     np.testing.assert_almost_equal(out_pred, expected_pred, decimal=4)
 
 
+@pytest.mark.parametrize(
+    "model_class", [HistGradientBoostingRegressor, HistGradientBoostingClassifier]
+)
+def test_skl_hist_gradient_boosting_with_unseen_category(model_class):
+    """Categories not seen in training follow the direction of the missing values"""
+    rng = np.random.default_rng(0)
+    X = np.column_stack([rng.integers(0, 10, size=500), rng.normal(size=500)])
+    y = (X[:, 0] % 3 == 0).astype(int)
+    X[:50, 0] = np.nan
+    clf = model_class(max_iter=10, categorical_features=[0], random_state=0)
+    clf.fit(X, y)
+
+    X_pred = X.copy()
+    X_pred[::2, 0] = 20
+    tl_model = treelite.sklearn.import_model(clf)
+    out_pred = treelite.gtil.predict(tl_model, X_pred)[:, 0, 0]
+    if model_class is HistGradientBoostingClassifier:
+        expected_pred = clf.predict_proba(X_pred)[:, 1]
+    else:
+        expected_pred = clf.predict(X_pred)
+    np.testing.assert_almost_equal(out_pred, expected_pred, decimal=5)
+
+
 @pytest.mark.skipif(
     parse_version(sklearn_version) < parse_version("1.4.0"),
     reason="Requires scikit-learn 1.4.0+",

@@ -275,6 +275,15 @@ def test_skl_converter_iforest(dataset):
     )
 
 
+def test_iforest_single_sample():
+    """A tree trained on one sample has zero expected path length."""
+    X = np.arange(12, dtype=np.float64).reshape(6, 2)
+    clf = IsolationForest(n_estimators=3, max_samples=1, random_state=0).fit(X)
+    model = treelite.sklearn.import_model(clf)
+    scores = treelite.gtil.predict(model, X).ravel()
+    np.testing.assert_array_equal(scores, -clf.score_samples(X))
+
+
 @pytest.mark.parametrize("bootstrap", [True, False])
 @pytest.mark.parametrize("use_sample_weights", [True, False])
 def test_iforest_round_trip(bootstrap, use_sample_weights):

@@ -43,6 +43,12 @@ void exponential(treelite::Model const&, std::int32_t, InputT* elem) {
 
 template <typename InputT>
 void exponential_standard_ratio(treelite::Model const& model, std::int32_t, InputT* elem) {
+  // With one sample per tree the expected path length is zero. Scikit-learn
+  // uses a normalized depth of one in this case.
+  if (model.task_type == TaskType::kIsolationForest && model.ratio_c == 0) {
+    *elem = InputT(0.5);
+    return;
+  }
   *elem = std::exp2(-*elem / model.ratio_c);
 }
 

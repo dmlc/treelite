@@ -40,6 +40,11 @@ Configuration::Configuration(std::string const& config_json) {
       TREELITE_CHECK(itr->value.IsInt()) << "nthread must be an integer";
       this->nthread = itr->value.GetInt();
     }
+    itr = parsed_config.FindMember("sparse_as_zero");
+    if (itr != parsed_config.MemberEnd()) {
+      TREELITE_CHECK(itr->value.IsBool()) << "sparse_as_zero must be a boolean";
+      this->sparse_as_zero = itr->value.GetBool();
+    }
   } else {
     TREELITE_LOG(FATAL) << "The JSON string must be a valid JSON object";
   }

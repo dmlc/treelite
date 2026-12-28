@@ -777,6 +777,8 @@ TREELITE_DLL int TreeliteDeserializeModelFromPyBuffer(
  * \param config_json a JSON string with the following fields:
  *   - "nthread" (optional): Number of threads used for initializing DMatrix.
  *                           Set <= 0 to use all CPU cores.
+ *   - "sparse_as_zero" (optional): If true, fill omitted CSR entries with zero instead of
+ *                                  NaN. Defaults to false. Ignored for dense inputs.
  *   - "predict_type" (required): Must be one of the following.
  *     - "default": Sum over trees and apply post-processing
  *     - "raw": Sum over trees, but don't apply post-processing; get raw margin scores instead.

@@ -28,6 +28,7 @@ class GTILConfig:
     # * "score_per_tree": Output one or more margin scores per tree.
     nthread: int = -1
     # <= 0 indicates using all threads
+    sparse_as_zero: bool = False
 
     def to_json(self):
         """Convert configuration object into a JSON string"""
@@ -56,6 +57,7 @@ def predict(
     data: Union[np.ndarray, csr_matrix],
     *,
     nthread: int = -1,
+    sparse_as_zero: bool = False,
     pred_margin: bool = False,
 ):
     """
@@ -69,6 +71,9 @@ def predict(
         Data matrix, with which to run prediction
     nthread : :py:class:`int <python:int>`, optional
         Number of CPU cores to use in prediction. If <= 0, use all CPU cores.
+    sparse_as_zero : bool, optional
+        Treat omitted CSR entries as zero (as in LightGBM) instead of NaN.
+        Explicitly stored values and dense inputs are unaffected.
     pred_margin : bool
         Whether to produce raw margin scores. If pred_margin=True, post-processing
         is no longer applied and raw margin scores are produced.
@@ -80,7 +85,9 @@ def predict(
     """
     predict_type = "raw" if pred_margin else "default"
 
-    config = GTILConfig(nthread=nthread, predict_type=predict_type)
+    config = GTILConfig(
+        nthread=nthread, sparse_as_zero=sparse_as_zero, predict_type=predict_type
+    )
     return _predict_impl(model, data, config=config)
 
 
@@ -89,6 +96,7 @@ def predict_leaf(
     data: Union[np.ndarray, csr_matrix],
     *,
     nthread: int = -1,
+    sparse_as_zero: bool = False,
 ):
     """
     Predict with a Treelite model, outputting the leaf node's ID for each row.
@@ -101,6 +109,9 @@ def predict_leaf(
         Data matrix, with which to run prediction
     nthread : :py:class:`int <python:int>`, optional
         Number of CPU cores to use in prediction. If <= 0, use all CPU cores.
+    sparse_as_zero : bool, optional
+        Treat omitted CSR entries as zero (as in LightGBM) instead of NaN.
+        Explicitly stored values and dense inputs are unaffected.
 
     Returns
     -------
@@ -116,12 +127,18 @@ def predict_leaf(
     Call :py:meth:`treelite.Model.dump_as_json` to obtain the ID of every tree node.
     """
 
-    config = GTILConfig(nthread=nthread, predict_type="leaf_id")
+    config = GTILConfig(
+        nthread=nthread, sparse_as_zero=sparse_as_zero, predict_type="leaf_id"
+    )
     return _predict_impl(model, data, config=config)
 
 
 def predict_per_tree(
-    model: Model, data: Union[np.ndarray, csr_matrix], *, nthread: int = -1
+    model: Model,
+    data: Union[np.ndarray, csr_matrix],
+    *,
+    nthread: int = -1,
+    sparse_as_zero: bool = False,
 ):
     """
     Predict with a Treelite model and output prediction of each tree.
@@ -135,6 +152,9 @@ def predict_per_tree(
         Data matrix, with which to run prediction
     nthread : :py:class:`int <python:int>`, optional
         Number of CPU cores to use in prediction. If <= 0, use all CPU cores.
+    sparse_as_zero : bool, optional
+        Treat omitted CSR entries as zero (as in LightGBM) instead of NaN.
+        Explicitly stored values and dense inputs are unaffected.
 
     Returns
     -------
@@ -143,7 +163,9 @@ def predict_per_tree(
         (num_row, num_tree, leaf_vector_shape[0] * leaf_vector_shape[1])
     """
 
-    config = GTILConfig(nthread=nthread, predict_type="score_per_tree")
+    config = GTILConfig(
+        nthread=nthread, sparse_as_zero=sparse_as_zero, predict_type="score_per_tree"
+    )
     return _predict_impl(model, data, config=config)
 
 

@@ -295,3 +295,33 @@ def test_lightgbm_deep_tree(X):
     tl_model = treelite.frontend.load_lightgbm_model(path)
     out_pred = treelite.gtil.predict(tl_model, X)
     np.testing.assert_almost_equal(out_pred, expected_pred, decimal=5)
+
+
+def test_lightgbm_sparse_implicit_zeros():
+    """Omitted CSR entries are zeros in LightGBM, but stored NaNs are missing."""
+    X = np.array([[0.0], [1.0], [np.nan]] * 8)
+    y = np.array([0.0, 1.0, 1.0] * 8)
+    booster = lgb.train(
+        {"objective": "regression", "min_data_in_leaf": 1, "num_leaves": 2},
+        lgb.Dataset(X, label=y),
+        num_boost_round=1,
+    )
+    model = treelite.frontend.from_lightgbm(booster)
+    data = scipy.sparse.csr_matrix(X[:4])
+    expected = booster.predict(data)
+    assert expected[0] != expected[2]
+    np.testing.assert_allclose(
+        treelite.gtil.predict(model, data, sparse_as_zero=True).ravel(), expected
+    )
+
+    missing = X[:4].copy()
+    missing[missing == 0] = np.nan
+    for predict in (
+        treelite.gtil.predict,
+        treelite.gtil.predict_leaf,
+        treelite.gtil.predict_per_tree,
+    ):
+        np.testing.assert_array_equal(predict(model, data), predict(model, missing))
+        np.testing.assert_array_equal(
+            predict(model, data, sparse_as_zero=True), predict(model, X[:4])
+        )

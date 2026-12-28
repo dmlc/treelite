@@ -50,6 +50,8 @@ enum class PredictKind : std::int8_t {
 struct Configuration {
   int nthread{0};  // use all threads by default
   PredictKind pred_kind{PredictKind::kPredictDefault};
+  // Fill omitted CSR entries with zero instead of NaN (LightGBM semantics).
+  bool sparse_as_zero{false};
   Configuration() = default;
   explicit Configuration(std::string const& config_json);
 };

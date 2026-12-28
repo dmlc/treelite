@@ -60,10 +60,11 @@ class SparseMatrixAccessor {
  public:
   SparseMatrixAccessor(InputT const* data, std::uint64_t const* col_ind,
       std::uint64_t const* row_ptr, std::uint64_t num_row, std::int32_t num_feature,
-      detail::threading_utils::ThreadConfig const& thread_config)
+      bool sparse_as_zero, detail::threading_utils::ThreadConfig const& thread_config)
       : data_(data, row_ptr[num_row]),
         col_ind_(col_ind, row_ptr[num_row]),
         row_ptr_(row_ptr, num_row + 1),
+        fill_value_(sparse_as_zero ? InputT{0} : std::numeric_limits<InputT>::quiet_NaN()),
         dense_row_(thread_config.nthread * num_feature) {
     dense_row_view_ = Array2DView<InputT>(dense_row_.data(), thread_config.nthread, num_feature);
   }
@@ -78,7 +79,7 @@ class SparseMatrixAccessor {
     auto col_ind_slice = stdex::submdspan(
         col_ind_, std::pair<std::uint64_t, std::uint64_t>{row_ptr_(row_id), row_ptr_(row_id + 1)});
     for (std::uint64_t i = 0; i < row.extent(0); ++i) {
-      row[i] = std::numeric_limits<InputT>::quiet_NaN();
+      row[i] = fill_value_;
     }
     for (std::uint64_t i = 0; i < col_ind_slice.extent(0); ++i) {
       row[col_ind_slice(i)] = data_slice(i);
@@ -90,6 +91,7 @@ class SparseMatrixAccessor {
   CArray1DView<InputT> data_;
   CArray1DView<std::uint64_t> col_ind_;
   CArray1DView<std::uint64_t> row_ptr_;
+  InputT fill_value_;
   // Temporary space to convert sparse rows into dense form
   // Allocate one row per thread
   std::vector<InputT> dense_row_;
@@ -408,8 +410,8 @@ void PredictSparse(Model const& model, InputT const* data, std::uint64_t const* 
     std::uint64_t const* row_ptr, std::uint64_t num_row, InputT* output,
     Configuration const& config) {
   auto thread_config = detail::threading_utils::ThreadConfig(config.nthread);
-  auto accessor
-      = SparseMatrixAccessor(data, col_ind, row_ptr, num_row, model.num_feature, thread_config);
+  auto accessor = SparseMatrixAccessor(
+      data, col_ind, row_ptr, num_row, model.num_feature, config.sparse_as_zero, thread_config);
   PredictImpl(model, accessor, num_row, output, config, thread_config);
 }
 

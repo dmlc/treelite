@@ -202,6 +202,20 @@ def test_skl_classifier(clazz, dataset, n_estimators, callback):
     np.testing.assert_almost_equal(out_prob, expected_prob, decimal=5)
 
 
+@pytest.mark.parametrize("clazz", [RandomForestClassifier, ExtraTreesClassifier])
+def test_skl_single_class_classifier(clazz):
+    """A forest trained on one class predicts a single class probability."""
+    X = np.arange(24).reshape(12, 2)
+    clf = clazz(n_estimators=3, random_state=0).fit(X, np.zeros(X.shape[0], dtype=int))
+    expected_prob = clf.predict_proba(X)[:, np.newaxis, :]
+    model = treelite.sklearn.import_model(clf)
+    restored = treelite.Model.deserialize_bytes(model.serialize_bytes())
+    for tl_model in [model, restored]:
+        np.testing.assert_array_equal(
+            treelite.gtil.predict(tl_model, X, nthread=1), expected_prob
+        )
+
+
 @pytest.mark.parametrize("init", [None, "zero"])
 def test_exponential_gradient_boosting_classifier(init):
     """Binary exponential loss uses twice the raw score in the logistic link."""

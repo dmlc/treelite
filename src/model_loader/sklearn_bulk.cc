@@ -177,7 +177,12 @@ void BulkConstructTree(Tree<ThresholdType, LeafOutputType>& tree, int n_nodes,
       tree.leaf_value_.PushBack(static_cast<LeafOutputType>(0));
     } else if (is_leaf) {
       // Leaf node with scalar output
-      tree.leaf_value_.PushBack(static_cast<LeafOutputType>(value[node_id]));
+      double leaf_value = value[node_id];
+      if (is_classifier) {
+        // Normalize a single class count to a probability, as for vector leaves.
+        leaf_value = leaf_value > 0.0 ? 1.0 : 0.0;
+      }
+      tree.leaf_value_.PushBack(static_cast<LeafOutputType>(leaf_value));
       tree.leaf_vector_begin_.PushBack(current_leaf_vec_size);
       tree.leaf_vector_end_.PushBack(current_leaf_vec_size);
     } else {
@@ -263,8 +268,9 @@ std::unique_ptr<treelite::Model> LoadRandomForestClassifier(int n_estimators, in
   model->leaf_vector_shape = std::vector<std::int32_t>{n_targets, max_num_class};
 
   // Set up tree annotation arrays
-  model->target_id = std::vector<std::int32_t>(n_estimators, -1);
-  model->class_id = std::vector<std::int32_t>(n_estimators, -1);
+  int const annotation_id = (n_targets == 1 && max_num_class == 1) ? 0 : -1;
+  model->target_id = std::vector<std::int32_t>(n_estimators, annotation_id);
+  model->class_id = std::vector<std::int32_t>(n_estimators, annotation_id);
 
   // Set postprocessor
   model->postprocessor = "identity_multiclass";
